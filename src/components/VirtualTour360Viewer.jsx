@@ -3,23 +3,60 @@ import * as THREE from 'three';
 import { 
     FiRotateCw, FiZoomIn, FiZoomOut, FiMaximize2, FiMinimize2, 
     FiCompass, FiArrowLeft, FiArrowRight, FiArrowUp, FiArrowDown,
-    FiRefreshCw
+    FiRefreshCw, FiExternalLink
 } from 'react-icons/fi';
 import { FaCube } from 'react-icons/fa';
+import { API_URL } from '../utils/function';
 
-// Helpers to detect Google Maps URLs and extract 360 Street View panoid
+// Helpers to detect Google Maps URLs and extract interactive 360 Street View embed URLs
 const isGoogleMaps = (url) => {
     if (!url) return false;
-    return /maps\.app\.goo\.gl|goo\.gl\/maps|google\.[a-z.]+\/maps/i.test(url);
+    return /maps\.app\.goo\.gl|goo\.gl\/maps|google\.[a-z.]+\/maps|maps\.google\.[a-z.]+/i.test(url);
 };
 
-const extractGoogleStreetViewPanoid = (url) => {
+const isGoogleMapsEmbedUrl = (url) => {
+    if (!url) return false;
+    return /google\.[a-z.]+\/maps\/embed|maps\.google\.[a-z.]+\/maps\?.*output=(?:embed|svembed)/i.test(url);
+};
+
+const buildDirectGoogleEmbedUrl = (url) => {
     if (!url) return null;
-    const match = url.match(/panoid(?:%3D|=)([a-zA-Z0-9_-]+)/i) || url.match(/!1s([a-zA-Z0-9_-]{15,})!2e/);
-    return match ? match[1] : null;
+    if (isGoogleMapsEmbedUrl(url)) return url;
+
+    const panoidMatch = url.match(/panoid(?:%3D|=)([a-zA-Z0-9_-]+)/i) || url.match(/!1s([a-zA-Z0-9_-]{15,})!2e/);
+    const coordMatch = url.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,[^/]*)?/i)
+        || url.match(/[?&](?:q|ll|cbll)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/i);
+    const yawMatch = url.match(/,(\d+(?:\.\d+)?)h(?:,|$|\/)/i);
+
+    const panoid = panoidMatch ? panoidMatch[1] : null;
+    const lat = coordMatch ? coordMatch[1] : null;
+    const lng = coordMatch ? coordMatch[2] : null;
+    const yaw = yawMatch ? yawMatch[1] : '0';
+
+    if (panoid && lat && lng) {
+        return `https://www.google.com/maps/embed?pb=!4v1700000000000!6m8!1m7!1s${panoid}!2m2!1d${lat}!2d${lng}!3f${yaw}!4f0!5f0.75`;
+    }
+    if (lat && lng) {
+        return `https://maps.google.com/maps?q=${lat},${lng}&z=18&output=embed`;
+    }
+    return null;
 };
 
-// URL formatter to convert other third-party embeds (Matterport, Kuula, YouTube)
+const getGoogleMapsExternalUrl = (url) => {
+    if (!url) return '';
+    if (!/\/maps\/embed/i.test(url)) return url;
+    const pbMatch = url.match(/!1s([a-zA-Z0-9_-]+).*?!1d(-?\d+(?:\.\d+)?)!2d(-?\d+(?:\.\d+)?)/i);
+    if (pbMatch) {
+        return `https://www.google.com/maps/@?api=1&map_action=pano&pano=${pbMatch[1]}&viewpoint=${pbMatch[2]},${pbMatch[3]}`;
+    }
+    const coordMatch = url.match(/[?&]q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/i);
+    if (coordMatch) {
+        return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${coordMatch[1]},${coordMatch[2]}`;
+    }
+    return url;
+};
+
+// URL formatter to convert third-party embeds (Google Maps, Matterport, Kuula, YouTube)
 const getCleanEmbedUrl = (rawUrl) => {
     if (!rawUrl) return '';
     let url = rawUrl.trim();
@@ -51,19 +88,44 @@ const resolveImageUrl = (img) => {
         return img;
     }
     const clean = img.replace(/^\//, '');
-    const host = window.location.hostname || 'localhost';
-    return `http://${host}:5000/${clean}`;
+    const baseUrl = API_URL.replace('/api', '');
+    return `${baseUrl}/${clean}`;
 };
 
 const VirtualTour360Viewer = ({ virtualTour, venueName = "Venue" }) => {
     const containerRef = useRef(null);
     const canvasContainerRef = useRef(null);
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState(false);
+    const [loadedPanoramaUrl, setLoadedPanoramaUrl] = useState(null);
+    const [errorPanoramaUrl, setErrorPanoramaUrl] = useState(null);
+    const [isDragging, setIsDragging] = useState(false);
     const [isAutoRotate, setIsAutoRotate] = useState(true);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [fov, setFov] = useState(75);
-    const [streetViewImageUrl, setStreetViewImageUrl] = useState(null);
+    const [googleResolveResult, setGoogleResolveResult] = useState({ sourceUrl: '', embedUrl: null, failed: false });
+    const [viewportBucket, setViewportBucket] = useState(() => {
+        if (typeof window === 'undefined') return 'lg';
+        return window.innerWidth < 576 ? 'xs' : window.innerWidth < 992 ? 'md' : 'lg';
+    });
+
+    // Keep fullscreen state in sync (e.g. Esc key) & re-sync embed iframe dimensions across mobile/desktop switches
+    useEffect(() => {
+        const handleFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+        let timerId = null;
+        const handleViewportResize = () => {
+            clearTimeout(timerId);
+            timerId = setTimeout(() => {
+                const nextBucket = window.innerWidth < 576 ? 'xs' : window.innerWidth < 992 ? 'md' : 'lg';
+                setViewportBucket((prev) => (prev === nextBucket ? prev : nextBucket));
+            }, 200);
+        };
+        document.addEventListener('fullscreenchange', handleFsChange);
+        window.addEventListener('resize', handleViewportResize);
+        return () => {
+            clearTimeout(timerId);
+            document.removeEventListener('fullscreenchange', handleFsChange);
+            window.removeEventListener('resize', handleViewportResize);
+        };
+    }, []);
 
     // Three.js internal refs
     const stateRef = useRef({
@@ -83,38 +145,34 @@ const VirtualTour360Viewer = ({ virtualTour, venueName = "Venue" }) => {
         animationFrameId: null
     });
 
-    const rawEmbed = virtualTour?.embedUrl?.trim() || '';
-    const isGMapLink = isGoogleMaps(rawEmbed);
+    const rawEmbedInput = virtualTour?.embedUrl?.trim() || '';
+    const cleanedEmbedInput = getCleanEmbedUrl(rawEmbedInput);
+    const isGMapLink = isGoogleMaps(cleanedEmbedInput);
+    const directGoogleEmbed = isGMapLink ? buildDirectGoogleEmbedUrl(cleanedEmbedInput) : null;
 
-    // Automatically resolve Google Maps Street View 360 Photosphere Image
+    // Resolve Google Maps shortlinks / Street View URLs into a true interactive Google Embed iframe (no cropped thumbnail seams)
     useEffect(() => {
-        if (!rawEmbed || !isGMapLink) {
-            setStreetViewImageUrl(null);
+        if (!cleanedEmbedInput || !isGMapLink || directGoogleEmbed) {
             return;
         }
 
-        // 1. Direct regex extract if panoid is in URL
-        const directPanoid = extractGoogleStreetViewPanoid(rawEmbed);
-        if (directPanoid) {
-            setStreetViewImageUrl(
-                `https://streetviewpixels-pa.clients6.google.com/v1/thumbnail?cb_client=maps_sv.tactile&w=2048&h=1024&panoid=${directPanoid}&yaw=0&pitch=0`
-            );
-            return;
-        }
-
-        // 2. If shortlink (maps.app.goo.gl), resolve via backend endpoint
         let isMounted = true;
         const resolveStreetView = async () => {
             try {
-                setLoading(true);
-                const host = window.location.hostname || 'localhost';
-                const res = await fetch(`http://${host}:5000/api/mahals/resolve-streetview?url=${encodeURIComponent(rawEmbed)}`);
+                const res = await fetch(`${API_URL}/mahals/resolve-streetview?url=${encodeURIComponent(cleanedEmbedInput)}`);
                 const data = await res.json();
-                if (isMounted && data?.success && data?.imageUrl) {
-                    setStreetViewImageUrl(data.imageUrl);
+                if (isMounted) {
+                    if (data?.success && data?.embedUrl) {
+                        setGoogleResolveResult({ sourceUrl: cleanedEmbedInput, embedUrl: data.embedUrl, failed: false });
+                    } else {
+                        setGoogleResolveResult({ sourceUrl: cleanedEmbedInput, embedUrl: null, failed: true });
+                    }
                 }
             } catch (err) {
-                console.error("Failed to resolve Street View 360 Photosphere:", err);
+                console.error("Failed to resolve Google Maps 360 tour:", err);
+                if (isMounted) {
+                    setGoogleResolveResult({ sourceUrl: cleanedEmbedInput, embedUrl: null, failed: true });
+                }
             }
         };
 
@@ -123,27 +181,38 @@ const VirtualTour360Viewer = ({ virtualTour, venueName = "Venue" }) => {
         return () => {
             isMounted = false;
         };
-    }, [rawEmbed, isGMapLink]);
+    }, [cleanedEmbedInput, isGMapLink, directGoogleEmbed]);
 
-    // Active 360 photo texture: uploaded panorama OR resolved Google Street View 360 Photosphere
-    const rawPanorama = virtualTour?.panoramaImage || streetViewImageUrl;
-    const panoramaUrl = rawPanorama ? resolveImageUrl(rawPanorama) : null;
+    const resolvedGoogleEmbed = googleResolveResult.sourceUrl === cleanedEmbedInput ? googleResolveResult.embedUrl : null;
+    const resolveFailed = isGMapLink && !directGoogleEmbed && googleResolveResult.sourceUrl === cleanedEmbedInput && googleResolveResult.failed;
+    const isResolvingGoogle = isGMapLink && !directGoogleEmbed && Boolean(cleanedEmbedInput) && googleResolveResult.sourceUrl !== cleanedEmbedInput;
 
-    // Only render iframe for non-Google third-party embeds (Matterport, Kuula, YouTube 360)
-    const isIframeEmbed = Boolean(rawEmbed) && !isGMapLink && virtualTour?.tourType === 'embed';
-    const embedUrl = isIframeEmbed ? getCleanEmbedUrl(rawEmbed) : '';
+    // Ignore legacy flat Street View thumbnails so they never override interactive 360 embeds
+    const rawPanorama = virtualTour?.panoramaImage;
+    const isLegacyStreetViewThumb = typeof rawPanorama === 'string' && rawPanorama.includes('streetviewpixels-pa.clients6.google.com');
+    const resolvedPanorama = (!isLegacyStreetViewThumb && rawPanorama) ? resolveImageUrl(rawPanorama) : null;
+
+    // Use native iframe for uploaded/third-party embeds AND resolved Google Maps Street View embeds
+    const embedUrl = isGMapLink
+        ? (directGoogleEmbed || resolvedGoogleEmbed || '')
+        : cleanedEmbedInput;
+
+    // When tourType is 'embed', always prioritize the interactive embed iframe over any leftover panoramaImage
+    const preferEmbed = virtualTour?.tourType === 'embed' || (!resolvedPanorama && (isGMapLink || Boolean(embedUrl)));
+    const isIframeEmbed = preferEmbed && Boolean(embedUrl);
+    const panoramaUrl = isIframeEmbed ? null : resolvedPanorama;
+    const loading = !isIframeEmbed && (isResolvingGoogle || Boolean(panoramaUrl && loadedPanoramaUrl !== panoramaUrl && errorPanoramaUrl !== panoramaUrl));
+    const loadError = !isIframeEmbed && Boolean(panoramaUrl && errorPanoramaUrl === panoramaUrl);
+    const externalMapsUrl = isGMapLink ? getGoogleMapsExternalUrl(cleanedEmbedInput) : '';
 
     // Initialize Three.js Equirectangular Panorama
     useEffect(() => {
         if (isIframeEmbed || !panoramaUrl || !canvasContainerRef.current) {
-            if (isIframeEmbed) setLoading(false);
             return;
         }
 
-        setLoading(true);
-        setLoadError(false);
-
         const container = canvasContainerRef.current;
+        const currentState = stateRef.current;
         const width = container.clientWidth || 800;
         const height = container.clientHeight || 520;
 
@@ -179,20 +248,19 @@ const VirtualTour360Viewer = ({ virtualTour, venueName = "Venue" }) => {
                 const material = new THREE.MeshBasicMaterial({ map: texture });
                 const mesh = new THREE.Mesh(geometry, material);
                 scene.add(mesh);
-                stateRef.current.sphereMesh = mesh;
-                setLoading(false);
+                currentState.sphereMesh = mesh;
+                setLoadedPanoramaUrl(panoramaUrl);
             },
             undefined,
             (err) => {
                 console.error("360 Panorama Texture Load Error:", err);
-                setLoadError(true);
-                setLoading(false);
+                setErrorPanoramaUrl(panoramaUrl);
             }
         );
 
-        stateRef.current.scene = scene;
-        stateRef.current.camera = camera;
-        stateRef.current.renderer = renderer;
+        currentState.scene = scene;
+        currentState.camera = camera;
+        currentState.renderer = renderer;
 
         // 6. Animation loop
         const animate = () => {
@@ -231,8 +299,8 @@ const VirtualTour360Viewer = ({ virtualTour, venueName = "Venue" }) => {
 
         return () => {
             window.removeEventListener('resize', handleResize);
-            if (stateRef.current.animationFrameId) {
-                cancelAnimationFrame(stateRef.current.animationFrameId);
+            if (currentState.animationFrameId) {
+                cancelAnimationFrame(currentState.animationFrameId);
             }
             if (renderer && renderer.domElement) {
                 renderer.dispose();
@@ -244,6 +312,7 @@ const VirtualTour360Viewer = ({ virtualTour, venueName = "Venue" }) => {
     // Pointer Interaction Handlers
     const handlePointerDown = (e) => {
         stateRef.current.isUserInteracting = true;
+        setIsDragging(true);
         const clientX = e.clientX || (e.touches && e.touches[0].clientX) || 0;
         const clientY = e.clientY || (e.touches && e.touches[0].clientY) || 0;
         stateRef.current.onPointerDownPointerX = clientX;
@@ -262,6 +331,7 @@ const VirtualTour360Viewer = ({ virtualTour, venueName = "Venue" }) => {
 
     const handlePointerUp = () => {
         stateRef.current.isUserInteracting = false;
+        setIsDragging(false);
     };
 
     // Wheel Zoom handler
@@ -312,155 +382,228 @@ const VirtualTour360Viewer = ({ virtualTour, venueName = "Venue" }) => {
     return (
         <div 
             ref={containerRef}
-            className="virtual-tour-360-container position-relative overflow-hidden rounded-4 border shadow-sm"
+            className={`virtual-tour-360-container d-flex flex-column position-relative overflow-hidden rounded-4 border shadow-sm ${isFullscreen ? 'is-fullscreen' : ''}`}
             style={{ 
                 background: '#090d16',
-                height: isFullscreen ? '100vh' : '520px',
                 borderColor: '#1e293b',
                 userSelect: 'none'
             }}
         >
-            {/* Top Brand & Guidance Pill */}
-            <div className="position-absolute top-0 start-0 m-3 z-3 d-flex align-items-center gap-2 flex-wrap">
-                <span 
-                    className="badge rounded-pill px-3 py-1.5 fw-bold text-white d-flex align-items-center gap-1.5 shadow-sm"
-                    style={{ background: 'rgba(15, 23, 42, 0.85)', backdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.15)', fontSize: '0.72rem' }}
-                >
-                    <FaCube className="text-warning" size={12} />
-                    <span>360° Interactive Walkthrough</span>
-                </span>
-                {!isIframeEmbed && (
+            {/* Responsive Top Toolbar Bar (prevents badge/button overlap on small screens & keeps Google Maps UI clear) */}
+            <div 
+                className="d-flex align-items-center justify-content-between gap-2 px-2 px-sm-3 py-2 flex-shrink-0"
+                style={{ 
+                    background: 'rgba(15, 23, 42, 0.96)', 
+                    borderBottom: '1px solid rgba(255,255,255,0.1)',
+                    zIndex: 4
+                }}
+            >
+                <div className="d-flex align-items-center gap-2 min-w-0">
                     <span 
-                        className="d-none d-sm-inline-flex badge rounded-pill px-2.5 py-1 text-white-50 small"
-                        style={{ background: 'rgba(15, 23, 42, 0.65)', backdropFilter: 'blur(8px)', fontSize: '0.68rem' }}
+                        className="badge rounded-pill px-2.5 py-1 fw-bold text-white d-inline-flex align-items-center gap-1.5 text-truncate"
+                        style={{ background: 'rgba(255, 255, 255, 0.08)', border: '1px solid rgba(255,255,255,0.14)', fontSize: '0.72rem' }}
                     >
-                        🖱️ Click & Drag to explore in 360°
+                        <FaCube className="text-warning flex-shrink-0" size={12} />
+                        <span className="d-sm-none">360° Tour</span>
+                        <span className="d-none d-sm-inline">360° Interactive Walkthrough</span>
                     </span>
-                )}
+                    {!isIframeEmbed && (
+                        <span 
+                            className="d-none d-md-inline-flex badge rounded-pill px-2.5 py-1 text-white-50"
+                            style={{ background: 'rgba(255, 255, 255, 0.05)', fontSize: '0.68rem' }}
+                        >
+                            Click &amp; Drag to explore in 360°
+                        </span>
+                    )}
+                </div>
+
+                <div className="d-flex align-items-center gap-1.5 flex-shrink-0">
+                    {isGMapLink && externalMapsUrl && (
+                        <a
+                            href={externalMapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn btn-sm text-white rounded-pill px-2.5 px-sm-3 d-inline-flex align-items-center gap-1"
+                            style={{ height: '32px', background: 'rgba(255, 255, 255, 0.08)', border: '1px solid rgba(255,255,255,0.15)', fontSize: '0.72rem', fontWeight: 600 }}
+                            title="Open 360° Walkthrough in Google Maps"
+                        >
+                            <FiExternalLink size={13} />
+                            <span>Maps</span>
+                        </a>
+                    )}
+                    <button
+                        type="button"
+                        onClick={toggleFullscreen}
+                        className="btn btn-sm text-white rounded-circle d-flex align-items-center justify-content-center"
+                        style={{ width: '32px', height: '32px', background: 'rgba(255, 255, 255, 0.08)', border: '1px solid rgba(255,255,255,0.15)' }}
+                        title={isFullscreen ? "Exit Fullscreen" : "Fullscreen View"}
+                    >
+                        {isFullscreen ? <FiMinimize2 size={14} /> : <FiMaximize2 size={14} />}
+                    </button>
+                </div>
             </div>
 
-            {/* Top Right Fullscreen Toggle Only (Never navigates away) */}
-            <div className="position-absolute top-0 end-0 m-3 z-3 d-flex align-items-center gap-2">
-                <button
-                    type="button"
-                    onClick={toggleFullscreen}
-                    className="btn btn-sm text-white rounded-circle d-flex align-items-center justify-content-center shadow-sm"
-                    style={{ width: '36px', height: '36px', background: 'rgba(15, 23, 42, 0.85)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.15)' }}
-                    title={isFullscreen ? "Exit Fullscreen" : "Fullscreen View"}
-                >
-                    {isFullscreen ? <FiMinimize2 size={16} /> : <FiMaximize2 size={16} />}
-                </button>
-            </div>
-
-            {/* Mode A: Embedded Iframe (Only for Matterport / Kuula / YouTube 360) */}
-            {isIframeEmbed && embedUrl ? (
-                <div className="w-100 h-100 position-relative">
+            {/* Responsive Viewport Stage */}
+            <div className="position-relative w-100 flex-grow-1" style={{ minHeight: 0, overflow: 'hidden' }}>
+                {/* Mode A: Embedded Iframe (Google Maps Street View Embed / Matterport / Kuula / YouTube 360) */}
+                {isIframeEmbed && embedUrl ? (
                     <iframe
+                        key={`${embedUrl}-${viewportBucket}`}
                         src={embedUrl}
                         title={`360 Virtual Tour of ${venueName}`}
-                        className="w-100 h-100 border-0"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; xr-spatial-tracking"
+                        width="100%"
+                        height="100%"
+                        style={{
+                            position: 'absolute',
+                            top: 0,
+                            left: 0,
+                            width: '100%',
+                            height: '100%',
+                            minWidth: '100%',
+                            minHeight: '100%',
+                            maxWidth: 'none',
+                            border: 0,
+                            display: 'block'
+                        }}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; xr-spatial-tracking; fullscreen"
                         allowFullScreen
                         loading="lazy"
                     />
-                </div>
-            ) : (
-                /* Mode B: Three.js Interactive 3D 360° Spherical Photosphere Canvas - Stays directly in container */
-                <div 
-                    ref={canvasContainerRef}
-                    className="w-100 h-100 cursor-grab position-relative"
-                    onMouseDown={handlePointerDown}
-                    onMouseMove={handlePointerMove}
-                    onMouseUp={handlePointerUp}
-                    onMouseLeave={handlePointerUp}
-                    onTouchStart={handlePointerDown}
-                    onTouchMove={handlePointerMove}
-                    onTouchEnd={handlePointerUp}
-                    onWheel={handleWheel}
-                    style={{ cursor: stateRef.current.isUserInteracting ? 'grabbing' : 'grab' }}
-                />
-            )}
-
-            {/* Loading Overlay */}
-            {loading && !isIframeEmbed && (
-                <div className="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white" style={{ background: 'rgba(9, 13, 22, 0.85)', zIndex: 10 }}>
-                    <div className="spinner-border text-warning mb-2" role="status" style={{ width: '2.5rem', height: '2.5rem' }}></div>
-                    <span className="small fw-semibold text-white-50">Loading 360° Spherical Photosphere...</span>
-                </div>
-            )}
-
-            {/* Error Overlay */}
-            {loadError && !isIframeEmbed && (
-                <div className="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white p-4 text-center" style={{ background: '#090d16', zIndex: 10 }}>
-                    <FiCompass size={40} className="text-warning mb-2 opacity-50" />
-                    <h6 className="fw-bold mb-1">360° Photosphere Unavailable</h6>
-                    <p className="text-white-50 small mb-0" style={{ maxWidth: '400px' }}>
-                        Unable to render 360° photosphere from link.
-                    </p>
-                </div>
-            )}
-
-            {/* Bottom Glassmorphic Control Dock (For Panorama Canvas - In-Container Controls) */}
-            {!isIframeEmbed && panoramaUrl && !loading && !loadError && (
-                <div className="position-absolute bottom-0 start-50 translate-middle-x mb-3 z-3">
-                    <div 
-                        className="d-flex align-items-center gap-1.5 px-3 py-2 rounded-pill shadow-lg"
-                        style={{ 
-                            background: 'rgba(15, 23, 42, 0.85)', 
-                            backdropFilter: 'blur(16px)', 
-                            border: '1px solid rgba(255,255,255,0.15)' 
-                        }}
-                    >
-                        {/* Directional Pad */}
-                        <button type="button" onClick={() => nudgeCamera(15, 0)} className="btn btn-sm btn-link text-white p-1" title="Pan Left">
-                            <FiArrowLeft size={14} />
-                        </button>
-                        <button type="button" onClick={() => nudgeCamera(0, 10)} className="btn btn-sm btn-link text-white p-1" title="Look Up">
-                            <FiArrowUp size={14} />
-                        </button>
-                        <button type="button" onClick={() => nudgeCamera(0, -10)} className="btn btn-sm btn-link text-white p-1" title="Look Down">
-                            <FiArrowDown size={14} />
-                        </button>
-                        <button type="button" onClick={() => nudgeCamera(-15, 0)} className="btn btn-sm btn-link text-white p-1" title="Pan Right">
-                            <FiArrowRight size={14} />
-                        </button>
-
-                        <div className="vr bg-white bg-opacity-25 my-1 mx-1" style={{ height: '16px' }} />
-
-                        {/* Zoom Controls */}
-                        <button type="button" onClick={() => zoomStep(-8)} className="btn btn-sm btn-link text-white p-1" title="Zoom In">
-                            <FiZoomIn size={14} />
-                        </button>
-                        <span className="text-white-50 small fw-bold px-1" style={{ fontSize: '0.65rem', minWidth: '32px', textAlign: 'center' }}>
-                            {Math.round(100 - (fov - 35) * 1.08)}%
-                        </span>
-                        <button type="button" onClick={() => zoomStep(8)} className="btn btn-sm btn-link text-white p-1" title="Zoom Out">
-                            <FiZoomOut size={14} />
-                        </button>
-
-                        <div className="vr bg-white bg-opacity-25 my-1 mx-1" style={{ height: '16px' }} />
-
-                        {/* Auto-Rotate Toggle */}
-                        <button 
-                            type="button" 
-                            onClick={() => setIsAutoRotate(!isAutoRotate)} 
-                            className={`btn btn-sm rounded-pill px-2.5 py-0.5 fw-bold d-flex align-items-center gap-1 ${isAutoRotate ? 'btn-warning text-dark' : 'btn-outline-light text-white'}`}
-                            style={{ fontSize: '0.68rem' }}
-                            title="Toggle Auto-Rotation"
-                        >
-                            <FiRotateCw size={11} className={isAutoRotate ? "spin-slow" : ""} />
-                            <span className="d-none d-sm-inline">{isAutoRotate ? "Auto On" : "Auto Off"}</span>
-                        </button>
-
-                        {/* Reset Orientation */}
-                        <button type="button" onClick={resetOrientation} className="btn btn-sm btn-link text-white p-1" title="Reset Camera View">
-                            <FiRefreshCw size={12} />
-                        </button>
+                ) : !panoramaUrl && resolveFailed ? (
+                    <div className="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white p-3 p-sm-4 text-center" style={{ background: '#090d16', zIndex: 10 }}>
+                        <FiCompass size={36} className="text-warning mb-2 opacity-75" />
+                        <h6 className="fw-bold mb-1">Open Street View Walkthrough</h6>
+                        <p className="text-white-50 small mb-3" style={{ maxWidth: '420px' }}>
+                            This Google Maps link could not be embedded directly. For an embedded 360° view, paste the &ldquo;Embed a map&rdquo; code from Google Maps, or launch it below.
+                        </p>
+                        {externalMapsUrl && (
+                            <a
+                                href={externalMapsUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn btn-sm btn-danger rounded-pill px-4 py-2 fw-bold d-inline-flex align-items-center gap-2"
+                            >
+                                <FiExternalLink size={14} /> Open in Google Maps
+                            </a>
+                        )}
                     </div>
-                </div>
-            )}
+                ) : panoramaUrl ? (
+                    /* Mode B: Three.js Interactive 3D 360° Spherical Photosphere Canvas - Stays directly in container */
+                    <div 
+                        ref={canvasContainerRef}
+                        className="w-100 h-100 cursor-grab position-relative"
+                        onMouseDown={handlePointerDown}
+                        onMouseMove={handlePointerMove}
+                        onMouseUp={handlePointerUp}
+                        onMouseLeave={handlePointerUp}
+                        onTouchStart={handlePointerDown}
+                        onTouchMove={handlePointerMove}
+                        onTouchEnd={handlePointerUp}
+                        onWheel={handleWheel}
+                        style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
+                    />
+                ) : null}
+
+                {/* Loading Overlay */}
+                {loading && !isIframeEmbed && (
+                    <div className="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white" style={{ background: 'rgba(9, 13, 22, 0.85)', zIndex: 10 }}>
+                        <div className="spinner-border text-warning mb-2" role="status" style={{ width: '2.5rem', height: '2.5rem' }}></div>
+                        <span className="small fw-semibold text-white-50">Loading 360° Spherical Photosphere...</span>
+                    </div>
+                )}
+
+                {/* Error Overlay */}
+                {loadError && !isIframeEmbed && (
+                    <div className="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center text-white p-4 text-center" style={{ background: '#090d16', zIndex: 10 }}>
+                        <FiCompass size={40} className="text-warning mb-2 opacity-50" />
+                        <h6 className="fw-bold mb-1">360° Photosphere Unavailable</h6>
+                        <p className="text-white-50 small mb-0" style={{ maxWidth: '400px' }}>
+                            Unable to render 360° photosphere from link.
+                        </p>
+                    </div>
+                )}
+
+                {/* Bottom Glassmorphic Control Dock (For Panorama Canvas - In-Container Controls) */}
+                {!isIframeEmbed && panoramaUrl && !loading && !loadError && (
+                    <div className="position-absolute bottom-0 start-50 translate-middle-x mb-2 mb-sm-3 z-3" style={{ maxWidth: 'calc(100% - 16px)' }}>
+                        <div 
+                            className="d-flex align-items-center justify-content-center gap-1 gap-sm-1.5 px-2 px-sm-3 py-1.5 py-sm-2 rounded-pill shadow-lg"
+                            style={{ 
+                                background: 'rgba(15, 23, 42, 0.85)', 
+                                backdropFilter: 'blur(16px)', 
+                                border: '1px solid rgba(255,255,255,0.15)',
+                                flexWrap: 'nowrap',
+                                overflowX: 'auto'
+                            }}
+                        >
+                            {/* Directional Pad */}
+                            <button type="button" onClick={() => nudgeCamera(15, 0)} className="btn btn-sm btn-link text-white p-1" title="Pan Left">
+                                <FiArrowLeft size={14} />
+                            </button>
+                            <button type="button" onClick={() => nudgeCamera(0, 10)} className="btn btn-sm btn-link text-white p-1" title="Look Up">
+                                <FiArrowUp size={14} />
+                            </button>
+                            <button type="button" onClick={() => nudgeCamera(0, -10)} className="btn btn-sm btn-link text-white p-1" title="Look Down">
+                                <FiArrowDown size={14} />
+                            </button>
+                            <button type="button" onClick={() => nudgeCamera(-15, 0)} className="btn btn-sm btn-link text-white p-1" title="Pan Right">
+                                <FiArrowRight size={14} />
+                            </button>
+
+                            <div className="vr bg-white bg-opacity-25 my-1 mx-1" style={{ height: '16px' }} />
+
+                            {/* Zoom Controls */}
+                            <button type="button" onClick={() => zoomStep(-8)} className="btn btn-sm btn-link text-white p-1" title="Zoom In">
+                                <FiZoomIn size={14} />
+                            </button>
+                            <span className="text-white-50 small fw-bold px-1" style={{ fontSize: '0.65rem', minWidth: '30px', textAlign: 'center' }}>
+                                {Math.round(100 - (fov - 35) * 1.08)}%
+                            </span>
+                            <button type="button" onClick={() => zoomStep(8)} className="btn btn-sm btn-link text-white p-1" title="Zoom Out">
+                                <FiZoomOut size={14} />
+                            </button>
+
+                            <div className="vr bg-white bg-opacity-25 my-1 mx-1" style={{ height: '16px' }} />
+
+                            {/* Auto-Rotate Toggle */}
+                            <button 
+                                type="button" 
+                                onClick={() => setIsAutoRotate(!isAutoRotate)} 
+                                className={`btn btn-sm rounded-pill px-2 px-sm-2.5 py-0.5 fw-bold d-flex align-items-center gap-1 ${isAutoRotate ? 'btn-warning text-dark' : 'btn-outline-light text-white'}`}
+                                style={{ fontSize: '0.68rem' }}
+                                title="Toggle Auto-Rotation"
+                            >
+                                <FiRotateCw size={11} className={isAutoRotate ? "spin-slow" : ""} />
+                                <span className="d-none d-sm-inline">{isAutoRotate ? "Auto On" : "Auto Off"}</span>
+                            </button>
+
+                            {/* Reset Orientation */}
+                            <button type="button" onClick={resetOrientation} className="btn btn-sm btn-link text-white p-1" title="Reset Camera View">
+                                <FiRefreshCw size={12} />
+                            </button>
+                        </div>
+                    </div>
+                )}
+            </div>
 
             <style>{`
+                .virtual-tour-360-container {
+                    width: 100%;
+                    height: 520px;
+                }
+                .virtual-tour-360-container.is-fullscreen {
+                    height: 100vh !important;
+                }
+                @media (max-width: 991.98px) {
+                    .virtual-tour-360-container {
+                        height: 440px;
+                    }
+                }
+                @media (max-width: 575.98px) {
+                    .virtual-tour-360-container {
+                        height: 360px;
+                    }
+                }
                 .spin-slow {
                     animation: spin-slow 12s linear infinite;
                 }

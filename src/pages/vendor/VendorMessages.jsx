@@ -92,7 +92,7 @@ const VendorMessages = () => {
 
     if (!vendor) return (
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '400px' }}>
-            <div className="spinner-border text-primary" />
+            <div className="spinner-border text-danger" />
         </div>
     );
 
@@ -135,7 +135,7 @@ const VendorMessages = () => {
                             <>
                                 {contactUserId && !conversations.find(c => c.contactId === contactUserId) && (
                                     <div style={{ ...styles.convItem, ...styles.convItemActive }}>
-                                        <div style={{ ...styles.convAvatar, background: 'linear-gradient(135deg, #ff385c, #e31c5f)' }}>N</div>
+                                        <div style={{ ...styles.convAvatar, background: 'linear-gradient(135deg, #dc2626, #b91c1c)' }}>N</div>
                                         <div style={styles.convInfo}>
                                             <div style={styles.convName}>New Customer</div>
                                             <div style={styles.convPreview}>Start a new conversation…</div>
@@ -147,10 +147,10 @@ const VendorMessages = () => {
                                     return (
                                         <div
                                             key={conv.contactId}
-                                            style={isActive ? { ...styles.convItem, background: 'rgba(255,56,92,0.05)', borderLeft: '3px solid #ff385c' } : styles.convItem}
+                                            style={isActive ? { ...styles.convItem, background: 'rgba(220,38,38,0.06)', borderLeft: '3px solid #dc2626' } : styles.convItem}
                                             onClick={() => handleSelectContact(conv.contactId)}
                                         >
-                                            <div style={{ ...styles.convAvatar, background: isActive ? 'linear-gradient(135deg, #ff385c, #e31c5f)' : 'linear-gradient(135deg, #4a5568, #718096)', overflow: 'hidden' }}>
+                                            <div style={{ ...styles.convAvatar, background: isActive ? 'linear-gradient(135deg, #dc2626, #b91c1c)' : 'linear-gradient(135deg, #4a5568, #718096)', overflow: 'hidden' }}>
                                                 {conv.contactImage ? (
                                                     <img src={`${baseUrl}/${conv.contactImage}`} alt={conv.contactName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                 ) : (
@@ -165,7 +165,7 @@ const VendorMessages = () => {
                                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                     <div style={styles.convPreview}>{conv.lastMessage}</div>
                                                     {conv.unreadCount > 0 && (
-                                                        <span style={{ background: 'linear-gradient(135deg, #ff385c, #e31c5f)', color: '#fff', borderRadius: '50%', minWidth: '18px', height: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginLeft: '6px', padding: '0 4px' }}>{conv.unreadCount > 99 ? '99+' : conv.unreadCount}</span>
+                                                        <span style={{ background: 'linear-gradient(135deg, #dc2626, #b91c1c)', color: '#fff', borderRadius: '50%', minWidth: '18px', height: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginLeft: '6px', padding: '0 4px' }}>{conv.unreadCount > 99 ? '99+' : conv.unreadCount}</span>
                                                     )}
                                                 </div>
                                             </div>
@@ -222,7 +222,7 @@ const styles = {
         alignItems: 'center',
         justifyContent: 'space-between',
         borderBottom: '1px solid #f0f3fa',
-        background: 'linear-gradient(135deg, #ff385c 0%, #e31c5f 100%)',
+        background: 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)',
     },
     sidebarTitle: {
         color: '#fff',

@@ -240,7 +240,7 @@ const ComparePage = () => {
                                             </div>
                                             <div className="row g-2 text-center align-items-center">
                                                 <div className="col-6 border-end">
-                                                    {(vA.discountMin > 0 || vA.discountMax > 0) ? (
+                                                    {Number(vA.discountMax) > 0 ? (
                                                         <span className="badge bg-success bg-opacity-10 text-success border border-success fw-bold px-2 py-1 rounded-pill" style={{ fontSize: '10px' }}>
                                                             Up to {vA.discountMax}% OFF
                                                         </span>
@@ -249,7 +249,7 @@ const ComparePage = () => {
                                                     )}
                                                 </div>
                                                 <div className="col-6">
-                                                    {(vB.discountMin > 0 || vB.discountMax > 0) ? (
+                                                    {Number(vB.discountMax) > 0 ? (
                                                         <span className="badge bg-success bg-opacity-10 text-success border border-success fw-bold px-2 py-1 rounded-pill" style={{ fontSize: '10px' }}>
                                                             Up to {vB.discountMax}% OFF
                                                         </span>
@@ -567,7 +567,7 @@ const ComparePage = () => {
                                             <td className="p-4 fw-bold text-dark col-feature-sticky">Special Discount</td>
                                             {venues.map((venue, idx) => (
                                                 <td key={venue._id} className={`p-4 text-center ${idx < venues.length - 1 ? 'border-end border-light' : ''}`}>
-                                                    {(venue.discountMin > 0 || venue.discountMax > 0) ? (
+                                                    {Number(venue.discountMax) > 0 ? (
                                                         <span className="badge bg-success bg-opacity-10 text-success border border-success fw-bold px-3 py-2 rounded-pill">
                                                             Up to {venue.discountMax}% OFF
                                                         </span>

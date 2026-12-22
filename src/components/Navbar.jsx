@@ -28,32 +28,39 @@ const Navbar = ({ scrollToSection, refs, theme }) => {
         let sock = null;
 
         const checkUser = () => {
-            const storedUser = localStorage.getItem('user') || localStorage.getItem('vendor_user');
+            const storedUser = localStorage.getItem('user');
+            if (sock) {
+                sock.close();
+                sock = null;
+            }
             if (storedUser) {
-                const parsed = JSON.parse(storedUser);
-                setUser(parsed);
+                try {
+                    const parsed = JSON.parse(storedUser);
+                    const uid = parsed?.id || parsed?._id;
+                    setUser(parsed);
+                    if (uid) {
+                        fetchUnread(uid);
 
-                // Setup socket & fetch for regular user
-                const isVendor = !!localStorage.getItem('vendor_user');
-                if (!isVendor) {
-                    fetchUnread(parsed.id || parsed._id);
-
-                    const socketUrl = API_URL.replace('/api', '');
-                    sock = io(socketUrl);
-                    sock.on('connect', () => {
-                        sock.emit('join', parsed.id || parsed._id);
-                    });
-                    sock.on('newMessage', (msg) => {
-                        if (msg.receiver === (parsed.id || parsed._id)) {
-                            fetchUnread(parsed.id || parsed._id);
-                        }
-                    });
-                    sock.on('allMessagesRead', () => {
-                        fetchUnread(parsed.id || parsed._id);
-                    });
-                    sock.on('messageStatusUpdate', () => {
-                        fetchUnread(parsed.id || parsed._id);
-                    });
+                        const socketUrl = API_URL.replace('/api', '');
+                        sock = io(socketUrl);
+                        sock.on('connect', () => {
+                            sock.emit('join', uid);
+                        });
+                        sock.on('newMessage', (msg) => {
+                            if (msg.receiver === uid) {
+                                fetchUnread(uid);
+                            }
+                        });
+                        sock.on('allMessagesRead', () => {
+                            fetchUnread(uid);
+                        });
+                        sock.on('messageStatusUpdate', () => {
+                            fetchUnread(uid);
+                        });
+                    }
+                } catch {
+                    setUser(null);
+                    setUnreadCount(0);
                 }
             } else {
                 setUser(null);
@@ -63,6 +70,7 @@ const Navbar = ({ scrollToSection, refs, theme }) => {
 
         checkUser();
         window.addEventListener('storage', checkUser);
+        window.addEventListener('user-auth-changed', checkUser);
 
         const handleScroll = () => {
             setIsScrolled(window.scrollY > 20);
@@ -71,10 +79,11 @@ const Navbar = ({ scrollToSection, refs, theme }) => {
 
         return () => {
             window.removeEventListener('storage', checkUser);
+            window.removeEventListener('user-auth-changed', checkUser);
             window.removeEventListener('scroll', handleScroll);
             if (sock) sock.close();
         };
-    }, []);
+    }, [location.pathname]);
 
     const isHomePage = location.pathname === '/';
     const isLightTheme = theme === 'light' || isHomePage || location.pathname === '/compare' || location.pathname === '/all-venues';

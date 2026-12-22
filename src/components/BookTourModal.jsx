@@ -122,7 +122,7 @@ const BookTourModal = ({ isOpen, onClose, venue, user, onRequireLogin, onSuccess
                 tourDate,
                 timeSlot,
                 eventType,
-                guestCount: Number(guestCount) || 2,
+                guestCount: tourType === 'video' ? null : (Number(guestCount) || 2),
                 visitorName: visitorName.trim(),
                 visitorPhone: visitorPhone.trim(),
                 visitorEmail: visitorEmail.trim(),
@@ -534,20 +534,22 @@ const BookTourModal = ({ isOpen, onClose, venue, user, onRequireLogin, onSuccess
                                         style={inputStyle}
                                     />
                                 </div>
-                                <div>
-                                    <label style={labelStyle}>
-                                        <FiUsers size={13} style={{ color: '#64748b' }} />
-                                        <span>Visitors Coming</span>
-                                    </label>
-                                    <input
-                                        type="number"
-                                        min="1"
-                                        max="20"
-                                        value={guestCount}
-                                        onChange={(e) => setGuestCount(e.target.value)}
-                                        style={inputStyle}
-                                    />
-                                </div>
+                                {tourType !== 'video' && (
+                                    <div>
+                                        <label style={labelStyle}>
+                                            <FiUsers size={13} style={{ color: '#64748b' }} />
+                                            <span>Visitors Coming</span>
+                                        </label>
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            max="20"
+                                            value={guestCount}
+                                            onChange={(e) => setGuestCount(e.target.value)}
+                                            style={inputStyle}
+                                        />
+                                    </div>
+                                )}
                             </div>
 
                             <div>

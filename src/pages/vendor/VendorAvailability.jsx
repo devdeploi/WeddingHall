@@ -683,14 +683,14 @@ const VendorAvailability = () => {
                                         </div>
 
                                         {/* Eligible Discount Offer */}
-                                        {(mahal.discountMin > 0 || mahal.discountMax > 0) && (
+                                        {Number(mahal.discountMax) > 0 && (
                                             <div style={{ background: 'linear-gradient(90deg, rgba(230,57,70,0.15) 0%, rgba(99,102,241,0.15) 100%)', border: '1px dashed rgba(230,57,70,0.4)', borderRadius: 10, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10, position: 'relative', overflow: 'hidden', flexShrink: 0 }}>
                                                 <div style={{ position: 'absolute', top: 0, left: 0, bottom: 0, width: 4, background: 'linear-gradient(to bottom, #e63946, #6366f1)' }}></div>
                                                 <FaTags style={{ color: '#fca5a5', fontSize: 18 }} />
                                                 <div>
-                                                    <div style={{ fontSize: '0.62rem', color: '#fca5a5', textTransform: 'uppercase', letterSpacing: '0.8px', fontWeight: 800, marginBottom: 2 }}>Eligible Discount</div>
+                                                    <div style={{ fontSize: '0.62rem', color: '#fca5a5', textTransform: 'uppercase', letterSpacing: '0.8px', fontWeight: 800, marginBottom: 2 }}>Max Discount</div>
                                                     <div style={{ fontSize: '0.95rem', fontWeight: 800, color: '#fff', lineHeight: 1 }}>
-                                                        {mahal.discountMin || 0}% <span style={{ fontSize: '0.75rem', color: '#94a3b8', margin: '0 3px', fontWeight: 600 }}>to</span> {mahal.discountMax || 0}%
+                                                        Up to {mahal.discountMax}%
                                                     </div>
                                                 </div>
                                             </div>
@@ -1246,74 +1246,59 @@ const VendorAvailability = () => {
                                                     <label style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.8px', color: '#6c757d', marginBottom: 0 }}>
                                                         Discount %
                                                     </label>
-                                                    {currentMahal && (currentMahal.discountMax > 0 || currentMahal.discountMin > 0) && (
-                                                        <span style={{ fontSize: '0.6rem', color: '#e63946', fontWeight: 700, background: '#fff3f4', padding: '1px 6px', borderRadius: 4 }}>Range: {currentMahal.discountMin || 0}% - {currentMahal.discountMax || 0}%</span>
+                                                    {currentMahal && Number(currentMahal.discountMax) > 0 && (
+                                                        <span style={{ fontSize: '0.6rem', color: '#e63946', fontWeight: 700, background: '#fff3f4', padding: '1px 6px', borderRadius: 4 }}>0% – {currentMahal.discountMax}%</span>
                                                     )}
                                                 </div>
-                                                <div className="d-flex align-items-center" style={{ background: '#fff', border: '1.5px solid #e9ecef', borderRadius: 10, overflow: 'hidden', transition: 'border-color 0.2s', padding: '4px' }} onFocusCapture={e => e.currentTarget.style.borderColor = '#e63946'} onBlurCapture={e => e.currentTarget.style.borderColor = '#e9ecef'}>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            const current = Number(formData.appliedDiscount) || 0;
-                                                            const minAllowed = currentMahal?.discountMin || 0;
-                                                            let val = current - 1;
+                                                {(() => {
+                                                    const hasConfiguredMax = currentMahal?.discountMax !== undefined && currentMahal?.discountMax !== null && currentMahal?.discountMax !== '';
+                                                    const maxAllowed = hasConfiguredMax ? Math.min(100, Math.max(0, Number(currentMahal.discountMax) || 0)) : 100;
+                                                    const applyDiscount = (rawDiscount) => {
+                                                        const clamped = Math.min(maxAllowed, Math.max(0, Number(rawDiscount) || 0));
+                                                        const finalDiscount = clamped <= 0 ? '' : clamped;
+                                                        let newPrice = recommendedPrice;
+                                                        if (finalDiscount !== '' && newPrice > 0) {
+                                                            newPrice = Math.round(newPrice - (newPrice * finalDiscount / 100));
+                                                        }
+                                                        setFormData({ ...formData, appliedDiscount: finalDiscount, price: newPrice || '' });
+                                                    };
 
-                                                            // Jump straight to 0 (no discount) if we hit or go below the minimum
-                                                            if (current <= minAllowed) val = 0;
+                                                    return (
+                                                        <div className="d-flex align-items-center" style={{ background: '#fff', border: '1.5px solid #e9ecef', borderRadius: 10, overflow: 'hidden', transition: 'border-color 0.2s', padding: '4px' }} onFocusCapture={e => e.currentTarget.style.borderColor = '#e63946'} onBlurCapture={e => e.currentTarget.style.borderColor = '#e9ecef'}>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => applyDiscount((Number(formData.appliedDiscount) || 0) - 1)}
+                                                                style={{ width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', border: 'none', borderRadius: 8, color: '#64748b', cursor: 'pointer', transition: '0.2s', flexShrink: 0 }}
+                                                                onMouseOver={e => e.currentTarget.style.background = '#f1f5f9'}
+                                                                onMouseOut={e => e.currentTarget.style.background = '#f8fafc'}
+                                                            >
+                                                                <FaMinus style={{ fontSize: '0.75rem' }} />
+                                                            </button>
+                                                            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                                                                <input
+                                                                    type="number"
+                                                                    className="hide-spinners"
+                                                                    min={0}
+                                                                    max={maxAllowed}
+                                                                    value={formData.appliedDiscount || 0}
+                                                                    onChange={e => applyDiscount(e.target.value)}
+                                                                    style={{ border: 'none', outline: 'none', width: '38px', textAlign: 'center', fontSize: '1rem', fontWeight: 800, color: '#e63946', background: 'transparent' }}
+                                                                />
+                                                                <span style={{ color: '#e63946', fontWeight: 800, fontSize: '0.9rem' }}>%</span>
+                                                            </div>
 
-                                                            const maxAllowed = currentMahal?.discountMax || 100;
-                                                            const finalDiscount = val <= 0 ? '' : Math.min(val, maxAllowed);
-
-                                                            let defaultPrice = recommendedPrice;
-
-                                                            let newPrice = defaultPrice;
-                                                            if (finalDiscount !== '' && newPrice > 0) newPrice = Math.round(newPrice - (newPrice * finalDiscount / 100));
-                                                            setFormData({ ...formData, appliedDiscount: finalDiscount, price: newPrice || '' });
-                                                        }}
-                                                        style={{ width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#f8fafc', border: 'none', borderRadius: 8, color: '#64748b', cursor: 'pointer', transition: '0.2s', flexShrink: 0 }}
-                                                        onMouseOver={e => e.currentTarget.style.background = '#f1f5f9'}
-                                                        onMouseOut={e => e.currentTarget.style.background = '#f8fafc'}
-                                                    >
-                                                        <FaMinus style={{ fontSize: '0.75rem' }} />
-                                                    </button>
-                                                    <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-                                                        <input
-                                                            type="text"
-                                                            readOnly
-                                                            value={formData.appliedDiscount || '0'}
-                                                            style={{ border: 'none', outline: 'none', width: '30px', textAlign: 'center', fontSize: '1rem', fontWeight: 800, color: '#e63946', background: 'transparent' }}
-                                                        />
-                                                        <span style={{ color: '#e63946', fontWeight: 800, fontSize: '0.9rem' }}>%</span>
-                                                    </div>
-
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            const current = Number(formData.appliedDiscount) || 0;
-                                                            const minAllowed = currentMahal?.discountMin || 0;
-                                                            let val = current + 1;
-
-                                                            // If starting from 0, jump immediately to the minimum allowed discount!
-                                                            if (current === 0 && minAllowed > 0) val = minAllowed;
-                                                            // If somehow below min Allowed, jump to minAllowed
-                                                            else if (current > 0 && current < minAllowed) val = minAllowed;
-
-                                                            const maxAllowed = currentMahal?.discountMax || 100;
-                                                            const finalDiscount = Math.min(val, maxAllowed);
-
-                                                            let defaultPrice = recommendedPrice;
-
-                                                            let newPrice = defaultPrice;
-                                                            if (finalDiscount > 0 && newPrice > 0) newPrice = Math.round(newPrice - (newPrice * finalDiscount / 100));
-                                                            setFormData({ ...formData, appliedDiscount: finalDiscount, price: newPrice || '' });
-                                                        }}
-                                                        style={{ width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff3f4', border: 'none', borderRadius: 8, color: '#e63946', cursor: 'pointer', transition: '0.2s', flexShrink: 0 }}
-                                                        onMouseOver={e => e.currentTarget.style.background = '#ffe4e6'}
-                                                        onMouseOut={e => e.currentTarget.style.background = '#fff3f4'}
-                                                    >
-                                                        <FaPlus style={{ fontSize: '0.75rem' }} />
-                                                    </button>
-                                                </div>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => applyDiscount((Number(formData.appliedDiscount) || 0) + 1)}
+                                                                style={{ width: 34, height: 34, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff3f4', border: 'none', borderRadius: 8, color: '#e63946', cursor: 'pointer', transition: '0.2s', flexShrink: 0 }}
+                                                                onMouseOver={e => e.currentTarget.style.background = '#ffe4e6'}
+                                                                onMouseOut={e => e.currentTarget.style.background = '#fff3f4'}
+                                                            >
+                                                                <FaPlus style={{ fontSize: '0.75rem' }} />
+                                                            </button>
+                                                        </div>
+                                                    );
+                                                })()}
                                             </div>
                                             <div className="col-md-7">
                                                 {(() => {

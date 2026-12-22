@@ -4,10 +4,10 @@ import { io } from 'socket.io-client';
 import { API_URL } from '../utils/function';
 import { FiSend, FiMessageCircle, FiArrowLeft } from 'react-icons/fi';
 
-// App's color palette — matches the red/dark theme
-const PRIMARY = '#ff385c';       // App's main red
-const PRIMARY_DARK = '#e31c5f';  // Darker red
-const BUBBLE_BG = 'linear-gradient(135deg, #ff385c 0%, #e31c5f 100%)';
+// App's color palette — matches the crimson/dark theme
+const PRIMARY = '#dc2626';       // App's main crimson red
+const PRIMARY_DARK = '#b91c1c';  // Darker crimson red
+const BUBBLE_BG = 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)';
 const MSG_BG = '#f4f4f5';        // Light grey for received msgs
 
 const ChatWindow = ({ currentUser, currentRole, contactId, contactName, contactImage, autoMessage, onClearAutoMessage, onBack }) => {
@@ -318,7 +318,7 @@ const styles = {
         padding: '14px 20px',
         background: BUBBLE_BG,
         flexShrink: 0,
-        boxShadow: '0 2px 8px rgba(255,56,92,0.25)',
+        boxShadow: '0 2px 8px rgba(220,38,38,0.25)',
     },
     avatar: {
         width: '40px',
@@ -399,7 +399,7 @@ const styles = {
         borderRadius: '18px 18px 4px 18px',
         padding: '9px 13px',
         maxWidth: '70%',
-        boxShadow: '0 2px 6px rgba(255,56,92,0.25)',
+        boxShadow: '0 2px 6px rgba(220,38,38,0.25)',
     },
     theirBubble: {
         background: '#fff',
@@ -459,7 +459,7 @@ const styles = {
         justifyContent: 'center',
         flexShrink: 0,
         transition: 'opacity 0.2s',
-        boxShadow: '0 2px 8px rgba(255,56,92,0.35)',
+        boxShadow: '0 2px 8px rgba(220,38,38,0.35)',
     },
 };
 

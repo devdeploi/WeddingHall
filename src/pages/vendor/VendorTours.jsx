@@ -295,7 +295,9 @@ const VendorTours = () => {
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                             <FiUser size={14} style={{ color: '#64748b' }} />
                                             <strong>{tour.visitorName}</strong>
-                                            <span style={{ color: '#64748b' }}>({tour.guestCount} visitors)</span>
+                                            {tour.tourType !== 'video' && tour.guestCount && (
+                                                <span style={{ color: '#64748b' }}>({tour.guestCount} visitors)</span>
+                                            )}
                                         </div>
                                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                             <FiPhone size={14} style={{ color: '#64748b' }} />

@@ -172,6 +172,7 @@ const UserAuthPage = ({ defaultView = 'login' }) => {
                 });
                 
                 localStorage.setItem('user', JSON.stringify(res.data.user));
+                window.dispatchEvent(new Event('user-auth-changed'));
                 
                 setSuccessMsg('Login successful!');
                 setTimeout(() => {

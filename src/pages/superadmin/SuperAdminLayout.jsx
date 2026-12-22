@@ -4,9 +4,10 @@ import SuperAdminHeader from './SuperAdminHeader';
 import '../../styles/superadmin/SuperAdminLayout.css';
 
 const SuperAdminLayout = () => {
-    // Dock Position State: 'bottom' (default), 'left', 'right'
+    // Dock Position State: 'left' (default), 'right'
     const [dockPosition, setDockPosition] = useState(() => {
-        return localStorage.getItem('sa-dock-position') || 'bottom';
+        const saved = localStorage.getItem('sa-dock-position');
+        return saved === 'right' ? 'right' : 'left';
     });
 
     // Dragging State
@@ -38,7 +39,7 @@ const SuperAdminLayout = () => {
         setDragPosition({ x: e.clientX, y: e.clientY });
     };
 
-    // Pointer Up: Determine Drop Zone
+    // Pointer Up: Determine Drop Zone (Left or Right only)
     const handleDragEnd = (e) => {
         setIsDragging(false);
         document.body.style.userSelect = '';
@@ -46,23 +47,10 @@ const SuperAdminLayout = () => {
         window.removeEventListener('pointermove', handleDragMove);
         window.removeEventListener('pointerup', handleDragEnd);
 
-        // Determine Drop Zone based on release percentage
-        const { clientX, clientY } = e;
+        const { clientX } = e;
         const width = window.innerWidth;
-        const height = window.innerHeight;
 
-        // Left Zone (Left 20%)
-        if (clientX < width * 0.2) {
-            setDockPosition('left');
-        }
-        // Right Zone (Right 20%)
-        else if (clientX > width * 0.8) {
-            setDockPosition('right');
-        }
-        // Bottom Zone (Anywhere else, typically bottom)
-        else {
-            setDockPosition('bottom');
-        }
+        setDockPosition(clientX < width * 0.5 ? 'left' : 'right');
     };
 
     return (
@@ -85,9 +73,6 @@ const SuperAdminLayout = () => {
                     </div>
                     <div className={`sa-drop-zone zone-right ${dockPosition === 'right' ? 'active' : ''}`}>
                         <i className="bi bi-layout-sidebar-inset-reverse"></i>
-                    </div>
-                    <div className={`sa-drop-zone zone-bottom ${dockPosition === 'bottom' ? 'active' : ''}`}>
-                        <i className="bi bi-layout-sidebar-inset-bottom"></i>
                     </div>
                 </>
             )}

@@ -340,11 +340,15 @@ body {
 .sa-main-content.position-left {
     padding-left: 120px;
     padding-bottom: 40px;
+    margin-bottom: 0;
+    min-height: calc(100vh - var(--header-height));
 }
 
 .sa-main-content.position-right {
     padding-right: 120px;
     padding-bottom: 40px;
+    margin-bottom: 0;
+    min-height: calc(100vh - var(--header-height));
 }
 
 .sa-main-content.position-bottom {
@@ -358,6 +362,22 @@ body {
 
     .sa-dock-label {
         display: none;
+    }
+
+    .sa-dock-container.left {
+        left: 10px;
+    }
+
+    .sa-dock-container.right {
+        right: 10px;
+    }
+
+    .sa-main-content.position-left {
+        padding: 20px 16px 24px 82px;
+    }
+
+    .sa-main-content.position-right {
+        padding: 20px 82px 24px 16px;
     }
 }
 

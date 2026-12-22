@@ -111,7 +111,8 @@ const VendorDashboard = () => {
     const localUser = JSON.parse(localStorage.getItem('vendor_user') || '{}');
     const displayUser = vendorProfile || localUser;
     const currentPlanName = displayUser.plan || 'Standard';
-    const currentPlan = SUBSCRIPTION_PLANS.find(p => p.name === currentPlanName) || SUBSCRIPTION_PLANS[0];
+    const currentPlan = SUBSCRIPTION_PLANS.find(p => p.name.toLowerCase() === currentPlanName.toLowerCase()) || SUBSCRIPTION_PLANS[0];
+    const isPremiumPlan = (currentPlan.name || currentPlanName).toLowerCase() === 'premium';
 
     if (loading) {
         return <div className="p-5 text-center">Loading Dashboard...</div>;
@@ -119,13 +120,83 @@ const VendorDashboard = () => {
 
     return (
         <div className="container-fluid">
-            <div className="d-flex justify-content-between align-items-center mb-4">
+            <div className="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
                 <h1 className="sa-dashboard-title mb-0">Vendor Dashboard</h1>
                 <div className="d-flex align-items-center gap-3">
-                    <span className={`badge rounded-pill px-3 py-2 ${currentPlan.name === 'Premium' ? 'bg-gradient-gold text-dark' : 'bg-primary'}`}>
-                        <i className={`bi ${currentPlan.name === 'Premium' ? 'bi-star-fill' : 'bi-shield-check'} me-2`}></i>
-                        {currentPlan.name} Plan
-                    </span>
+                    {isPremiumPlan ? (
+                        <div
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '10px',
+                                padding: '7px 16px 7px 8px',
+                                borderRadius: '9999px',
+                                background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #312e81 100%)',
+                                border: '1.5px solid #f59e0b',
+                                boxShadow: '0 8px 22px -6px rgba(245, 158, 11, 0.45), 0 4px 12px rgba(15, 23, 42, 0.18)',
+                                color: '#ffffff'
+                            }}
+                        >
+                            <span
+                                style={{
+                                    width: '28px',
+                                    height: '28px',
+                                    borderRadius: '50%',
+                                    background: 'linear-gradient(135deg, #fde68a 0%, #f59e0b 60%, #d97706 100%)',
+                                    color: '#0f172a',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontSize: '0.85rem',
+                                    boxShadow: '0 2px 8px rgba(245, 158, 11, 0.5)',
+                                    flexShrink: 0
+                                }}
+                            >
+                                <i className="bi bi-award-fill"></i>
+                            </span>
+                            <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
+                                <span style={{ fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', color: '#fcd34d' }}>
+                                    Active Tier
+                                </span>
+                                <span style={{ fontSize: '0.86rem', fontWeight: 800, letterSpacing: '0.01em', color: '#ffffff' }}>
+                                    {currentPlan.name} Plan
+                                </span>
+                            </div>
+                            <span
+                                style={{
+                                    padding: '3px 9px',
+                                    borderRadius: '9999px',
+                                    background: 'rgba(251, 191, 36, 0.18)',
+                                    border: '1px solid rgba(251, 191, 36, 0.45)',
+                                    color: '#fde68a',
+                                    fontSize: '0.62rem',
+                                    fontWeight: 800,
+                                    letterSpacing: '0.08em',
+                                    textTransform: 'uppercase'
+                                }}
+                            >
+                                PRO
+                            </span>
+                        </div>
+                    ) : (
+                        <span
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                padding: '8px 16px',
+                                borderRadius: '9999px',
+                                background: '#f1f5f9',
+                                border: '1.5px solid #cbd5e1',
+                                color: '#334155',
+                                fontSize: '0.82rem',
+                                fontWeight: 700
+                            }}
+                        >
+                            <i className="bi bi-shield-check text-primary"></i>
+                            <span>{currentPlan.name} Plan</span>
+                        </span>
+                    )}
                 </div>
             </div>
 

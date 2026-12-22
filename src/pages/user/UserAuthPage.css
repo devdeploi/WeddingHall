@@ -307,20 +307,20 @@
 .otp-icon-wrapper {
     width: 90px;
     height: 90px;
-    background: #fffbeb;
+    background: #fef2f2;
     border-radius: 24px;
     display: flex;
     align-items: center;
     justify-content: center;
     margin: 0 auto;
-    border: 1px solid #fef3c7;
+    border: 1px solid #fecaca;
     transition: all 0.5s ease;
 }
 
 .otp-icon-glow {
     font-size: 2.5rem;
-    color: #f59e0b;
-    filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.3));
+    color: #C8102E;
+    filter: drop-shadow(0 0 12px rgba(200, 16, 46, 0.25));
 }
 
 .otp-title {
@@ -357,8 +357,8 @@
 
 .otp-digit-input:focus {
     background: white;
-    border-color: #f59e0b;
-    box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.1);
+    border-color: #C8102E;
+    box-shadow: 0 0 0 4px rgba(200, 16, 46, 0.1);
     outline: none;
     transform: translateY(-2px);
 }
@@ -366,14 +366,14 @@
 .otp-submit-btn {
     padding: 1.2rem !important;
     border-radius: 16px !important;
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%) !important;
-    box-shadow: 0 10px 20px -5px rgba(15, 23, 42, 0.4) !important;
+    background: linear-gradient(135deg, #C8102E 0%, #9B0C23 100%) !important;
+    box-shadow: 0 10px 20px -5px rgba(200, 16, 46, 0.4) !important;
     font-size: 1rem !important;
 }
 
 .otp-submit-btn:hover {
-    background: linear-gradient(135deg, #1e293b 0%, #334155 100%) !important;
-    box-shadow: 0 15px 30px -5px rgba(15, 23, 42, 0.5) !important;
+    background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%) !important;
+    box-shadow: 0 15px 30px -5px rgba(200, 16, 46, 0.5) !important;
 }
 
 .resend-text {
@@ -388,7 +388,7 @@
 .resend-btn {
     background: transparent;
     border: none;
-    color: #f59e0b;
+    color: #C8102E;
     font-weight: 700;
     font-size: 0.95rem;
     cursor: pointer;
@@ -398,7 +398,7 @@
 }
 
 .resend-btn:hover {
-    color: #d97706;
+    color: #9B0C23;
     text-decoration: underline;
 }
 

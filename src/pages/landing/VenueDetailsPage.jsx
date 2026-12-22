@@ -267,7 +267,6 @@ const VenueDetailsPage = () => {
 
     // All-Inclusive Event Packages State (Feature 8)
     const [selectedPackage, setSelectedPackage] = useState(null);
-    const [packageTierFilter, setPackageTierFilter] = useState('all');
 
     // 360 Virtual Tour & Floor Plan State (Feature 7)
     const [virtualTourTab, setVirtualTourTab] = useState('tour');
@@ -285,6 +284,7 @@ const VenueDetailsPage = () => {
     const [showProposalModal, setShowProposalModal] = useState(false);
     const [proposalForm, setProposalForm] = useState({
         guests: '',
+        corporateGuests: '',
         shift: 'Morning',
         ac: 'Non-AC',
         food: 'None',
@@ -802,7 +802,14 @@ const VenueDetailsPage = () => {
         const selectedCorpPkg = proposalForm.pricingMode === 'corporate' ? corpPkgs[Number(proposalForm.corporatePackageIdx) || 0] : null;
 
         if (selectedCorpPkg) {
-            const delegates = Math.max(1, Number(proposalForm.guests) || selectedCorpPkg.minDelegates || 20);
+            const minD = Number(selectedCorpPkg.minDelegates) || 15;
+            const maxD = Number(selectedCorpPkg.maxDelegates) || 200;
+            const rawDelegates = Number(proposalForm.corporateGuests) || minD;
+            if (rawDelegates < minD || rawDelegates > maxD) {
+                showToast(`Please enter a delegate count between ${minD} and ${maxD}.`, 'error');
+                return;
+            }
+            const delegates = rawDelegates;
             const perRate = Number(selectedCorpPkg.pricePerDelegate) || 0;
             baseRent = delegates * perRate;
             tableData.push([
@@ -1107,8 +1114,17 @@ const VenueDetailsPage = () => {
                     <div className="container">
                         <button
                             onClick={() => navigate(-1)}
-                            className="btn btn-link text-white text-decoration-none d-flex align-items-center gap-2 mb-0 p-0 animate-fade-in"
-                            style={{ fontWeight: 600, fontSize: '0.9rem', marginTop: '80px' }}
+                            className="btn btn-link text-white text-decoration-none d-inline-flex align-items-center gap-2 mb-0 animate-fade-in"
+                            style={{
+                                fontWeight: 600,
+                                fontSize: '0.84rem',
+                                marginTop: '72px',
+                                padding: '7px 15px',
+                                borderRadius: '9999px',
+                                background: 'rgba(15, 23, 42, 0.58)',
+                                backdropFilter: 'blur(8px)',
+                                border: '1px solid rgba(255, 255, 255, 0.2)'
+                            }}
                         >
                             <FiArrowLeft /> Back to Discovery
                         </button>
@@ -1140,11 +1156,11 @@ const VenueDetailsPage = () => {
                                 </div>
 
                                 {/* Eligible Discount Highlight Chip */}
-                                {(venue.discountMin > 0 || venue.discountMax > 0) && (
+                                {Number(venue.discountMax) > 0 && (
                                     <div className="d-inline-flex align-items-center mb-3 animate-fade-in-up delay-100" style={{ background: 'linear-gradient(90deg, rgba(230,57,70,0.9) 0%, rgba(99,102,241,0.9) 100%)', borderRadius: '100px', padding: '6px 16px', gap: '8px', border: '1px solid rgba(255,255,255,0.4)', backdropFilter: 'blur(10px)', boxShadow: '0 4px 15px rgba(230,57,70,0.5)' }}>
                                         <FaTags className="text-white" style={{ fontSize: '0.9rem' }} />
                                         <span className="text-white fw-bold" style={{ fontSize: '0.75rem', letterSpacing: '0.5px', textTransform: 'uppercase' }}>
-                                            Special Offer: {venue.discountMin}% to {venue.discountMax}% Off
+                                            Special Offer: Up to {venue.discountMax}% Off
                                         </span>
                                     </div>
                                 )}
@@ -1935,75 +1951,14 @@ const VenueDetailsPage = () => {
                                                 Save time and budget with turnkey bundles combining Hall Rent, Catering, Stage Decor, and AV Sound.
                                             </p>
                                         </div>
-
-                                        {/* Segmented Tier Filter Bar */}
-                                        <div
-                                            style={{
-                                                display: 'inline-flex',
-                                                flexWrap: 'wrap',
-                                                alignItems: 'center',
-                                                gap: '4px',
-                                                padding: '5px',
-                                                borderRadius: '9999px',
-                                                background: '#f1f5f9',
-                                                border: '1px solid #e2e8f0'
-                                            }}
-                                        >
-                                            {['all', 'Silver', 'Gold', 'Platinum'].map(t => {
-                                                const active = packageTierFilter === t.toLowerCase();
-                                                return (
-                                                    <button
-                                                        key={t}
-                                                        type="button"
-                                                        onClick={() => setPackageTierFilter(t.toLowerCase())}
-                                                        style={{
-                                                            padding: '7px 14px',
-                                                            borderRadius: '9999px',
-                                                            border: 'none',
-                                                            background: active ? '#0f172a' : 'transparent',
-                                                            color: active ? '#ffffff' : '#64748b',
-                                                            fontSize: '0.74rem',
-                                                            fontWeight: 700,
-                                                            cursor: 'pointer',
-                                                            transition: 'all 0.2s ease',
-                                                            boxShadow: active ? '0 2px 8px rgba(15, 23, 42, 0.18)' : 'none'
-                                                        }}
-                                                    >
-                                                        {t === 'all' ? 'All Tiers' : `${t} Tier`}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
                                     </div>
 
                                     {/* All-Inclusive Packages Grid */}
                                     {(() => {
                                         const allPkgs = getVenuePackages();
-                                        const filteredPkgs = packageTierFilter === 'all'
-                                            ? allPkgs
-                                            : allPkgs.filter(p => (p.tier || '').toLowerCase() === packageTierFilter);
 
                                         if (allPkgs.length === 0) {
                                             return null;
-                                        }
-
-                                        if (filteredPkgs.length === 0) {
-                                            return (
-                                                <div
-                                                    style={{
-                                                        padding: '28px',
-                                                        borderRadius: '16px',
-                                                        border: '1.5px dashed #cbd5e1',
-                                                        background: '#f8fafc',
-                                                        textAlign: 'center',
-                                                        color: '#64748b',
-                                                        fontSize: '0.86rem',
-                                                        fontWeight: 600
-                                                    }}
-                                                >
-                                                    No event packages match the selected tier filter.
-                                                </div>
-                                            );
                                         }
 
                                         return (
@@ -2015,7 +1970,7 @@ const VenueDetailsPage = () => {
                                                     alignItems: 'stretch'
                                                 }}
                                             >
-                                                {filteredPkgs.map((pkg, idx) => {
+                                                {allPkgs.map((pkg, idx) => {
                                                     const price = Number(pkg.price) || 0;
                                                     const orig = Number(pkg.originalPrice) || 0;
                                                     const savings = orig > price ? orig - price : 0;
@@ -2273,10 +2228,33 @@ const VenueDetailsPage = () => {
                                             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '20px', alignItems: 'stretch' }}>
                                                 {(venue.corporateDayPackages || []).map((corpPkg, cIdx) => {
                                                     const minD = Number(corpPkg.minDelegates) || 15;
-                                                    const maxD = Number(corpPkg.maxDelegates) || 200;
-                                                    const currentDelegates = delegateCounts[cIdx] !== undefined ? Number(delegateCounts[cIdx]) : minD;
+                                                    const maxD = Math.max(minD, Number(corpPkg.maxDelegates) || 200);
+                                                    const rawValue = delegateCounts[cIdx];
+                                                    const numericValue = rawValue === '' || rawValue === undefined ? minD : Number(rawValue);
+                                                    const isBelowMin = rawValue !== '' && rawValue !== undefined && Number(rawValue) < minD;
+                                                    const isAboveMax = rawValue !== '' && rawValue !== undefined && Number(rawValue) > maxD;
+                                                    const clampedDelegates = Math.min(maxD, Math.max(minD, Number.isNaN(numericValue) ? minD : numericValue));
                                                     const perRate = Number(corpPkg.pricePerDelegate) || 0;
-                                                    const estimatedSubtotal = currentDelegates * perRate;
+                                                    const estimatedSubtotal = clampedDelegates * perRate;
+
+                                                    const handleDelegateInputChange = (e) => {
+                                                        const val = e.target.value;
+                                                        if (val === '') {
+                                                            setDelegateCounts(prev => ({ ...prev, [cIdx]: '' }));
+                                                            return;
+                                                        }
+                                                        const parsed = parseInt(val, 10);
+                                                        if (Number.isNaN(parsed)) return;
+                                                        if (parsed > maxD) {
+                                                            setDelegateCounts(prev => ({ ...prev, [cIdx]: maxD }));
+                                                            return;
+                                                        }
+                                                        setDelegateCounts(prev => ({ ...prev, [cIdx]: Math.max(0, parsed) }));
+                                                    };
+
+                                                    const handleDelegateBlur = () => {
+                                                        setDelegateCounts(prev => ({ ...prev, [cIdx]: clampedDelegates }));
+                                                    };
 
                                                     return (
                                                         <div
@@ -2345,7 +2323,7 @@ const VenueDetailsPage = () => {
                                                                         border: '1px solid #e2e8f0'
                                                                     }}
                                                                 >
-                                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                                                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
                                                                         <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
                                                                             Headcount ({minD}–{maxD} Delegates)
                                                                         </span>
@@ -2353,27 +2331,34 @@ const VenueDetailsPage = () => {
                                                                             type="number"
                                                                             min={minD}
                                                                             max={maxD}
-                                                                            value={currentDelegates}
-                                                                            onChange={(e) => setDelegateCounts(prev => ({ ...prev, [cIdx]: e.target.value }))}
+                                                                            value={rawValue !== undefined ? rawValue : minD}
+                                                                            onChange={handleDelegateInputChange}
+                                                                            onBlur={handleDelegateBlur}
                                                                             style={{
-                                                                                width: '72px',
+                                                                                width: '78px',
                                                                                 padding: '5px 8px',
                                                                                 borderRadius: '8px',
-                                                                                border: '1.5px solid #cbd5e1',
+                                                                                border: (isBelowMin || isAboveMax) ? '1.5px solid #dc2626' : '1.5px solid #cbd5e1',
                                                                                 background: '#ffffff',
                                                                                 fontWeight: 800,
                                                                                 fontSize: '0.86rem',
-                                                                                color: '#0f172a',
-                                                                                textAlign: 'center'
+                                                                                color: (isBelowMin || isAboveMax) ? '#dc2626' : '#0f172a',
+                                                                                textAlign: 'center',
+                                                                                boxSizing: 'border-box'
                                                                             }}
                                                                         />
                                                                     </div>
+                                                                    {(isBelowMin || isAboveMax) && (
+                                                                        <div style={{ fontSize: '0.72rem', fontWeight: 600, color: '#dc2626', marginBottom: '6px' }}>
+                                                                            Enter between {minD} and {maxD} delegates
+                                                                        </div>
+                                                                    )}
                                                                     <input
                                                                         type="range"
                                                                         min={minD}
                                                                         max={maxD}
-                                                                        value={Math.min(maxD, Math.max(minD, currentDelegates))}
-                                                                        onChange={(e) => setDelegateCounts(prev => ({ ...prev, [cIdx]: e.target.value }))}
+                                                                        value={clampedDelegates}
+                                                                        onChange={(e) => setDelegateCounts(prev => ({ ...prev, [cIdx]: Number(e.target.value) }))}
                                                                         style={{ width: '100%', accentColor: '#be123c', cursor: 'pointer', margin: '4px 0' }}
                                                                     />
                                                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', paddingTop: '10px', borderTop: '1px solid #e2e8f0' }}>
@@ -2407,17 +2392,18 @@ const VenueDetailsPage = () => {
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => {
+                                                                            setDelegateCounts(prev => ({ ...prev, [cIdx]: clampedDelegates }));
                                                                             setSelectedPackage({
                                                                                 packageName: `${corpPkg.packageName} (${corpPkg.durationType})`,
                                                                                 tier: corpPkg.durationType,
                                                                                 pricingModel: 'per_delegate',
                                                                                 durationType: corpPkg.durationType,
                                                                                 pricePerDelegate: perRate,
-                                                                                delegateCount: currentDelegates,
+                                                                                delegateCount: clampedDelegates,
                                                                                 minDelegates: minD,
                                                                                 maxDelegates: maxD,
-                                                                                price: estimatedSubtotal,
-                                                                                guestCount: currentDelegates,
+                                                                                price: clampedDelegates * perRate,
+                                                                                guestCount: clampedDelegates,
                                                                                 inclusions: corpPkg.inclusions || []
                                                                             });
                                                                             setActiveTab('availability');
@@ -2446,11 +2432,12 @@ const VenueDetailsPage = () => {
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => {
+                                                                            setDelegateCounts(prev => ({ ...prev, [cIdx]: clampedDelegates }));
                                                                             setProposalForm(prev => ({
                                                                                 ...prev,
                                                                                 pricingMode: 'corporate',
                                                                                 corporatePackageIdx: cIdx,
-                                                                                guests: currentDelegates
+                                                                                corporateGuests: clampedDelegates
                                                                             }));
                                                                             setShowProposalModal(true);
                                                                         }}
@@ -2717,13 +2704,13 @@ const VenueDetailsPage = () => {
                                         >
                                             <div className="row g-3 g-md-4 align-items-center">
                                                 {/* Left Column: Cohesive Score Block */}
-                                                <div className="col-12 col-md-4 pe-md-3 pb-3 pb-md-0" style={{ borderRight: '1px solid #edf2f7' }}>
+                                                <div className="col-12 col-md-5 review-summary-left">
                                                     <div className="d-flex align-items-center gap-3">
                                                         <div 
                                                             className="rounded-4 p-2.5 d-flex flex-column align-items-center justify-content-center shadow-xs text-white text-center flex-shrink-0"
                                                             style={{ 
-                                                                width: '84px',
-                                                                height: '84px',
+                                                                width: '92px',
+                                                                height: '92px',
                                                                 background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
                                                                 border: '1px solid #334155'
                                                             }}
@@ -2731,11 +2718,11 @@ const VenueDetailsPage = () => {
                                                             <span className="h3 fw-bolder mb-0 lh-1 text-white" style={{ letterSpacing: '-0.02em' }}>
                                                                 {reviewSummary.overallRating.toFixed(1)}
                                                             </span>
-                                                            <div className="d-flex align-items-center gap-0.5 mt-1.5">
+                                                            <div className="d-flex align-items-center gap-1 mt-2">
                                                                 {[1, 2, 3, 4, 5].map(s => (
                                                                     <FiStar 
                                                                         key={s} 
-                                                                        size={10} 
+                                                                        size={11} 
                                                                         fill={s <= Math.round(reviewSummary.overallRating) ? '#fbbf24' : 'none'} 
                                                                         color={s <= Math.round(reviewSummary.overallRating) ? '#fbbf24' : 'rgba(255,255,255,0.4)'} 
                                                                     />
@@ -2743,10 +2730,10 @@ const VenueDetailsPage = () => {
                                                             </div>
                                                         </div>
 
-                                                        <div>
-                                                            <div className="d-flex align-items-center gap-1.5 mb-1 flex-wrap">
+                                                        <div style={{ minWidth: 0 }}>
+                                                            <div className="d-flex align-items-center gap-1.5 mb-1.5 flex-wrap">
                                                                 <span 
-                                                                    className="badge rounded-pill px-2.5 py-0.5 fw-bold"
+                                                                    className="badge rounded-pill px-2.5 py-1 fw-bold"
                                                                     style={{ 
                                                                         background: getRatingSentiment(reviewSummary.overallRating).bg,
                                                                         color: getRatingSentiment(reviewSummary.overallRating).text,
@@ -2756,16 +2743,18 @@ const VenueDetailsPage = () => {
                                                                 >
                                                                     {getRatingSentiment(reviewSummary.overallRating).label}
                                                                 </span>
-                                                                <span className="badge rounded-pill px-2 py-0.5 fw-semibold d-inline-flex align-items-center gap-1" style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', fontSize: '0.65rem' }}>
-                                                                    <FiCheckCircle size={10} /> Verified
-                                                                </span>
+                                                                {reviewSummary.verifiedCount > 0 && (
+                                                                    <span className="badge rounded-pill px-2 py-1 fw-semibold d-inline-flex align-items-center gap-1" style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0', fontSize: '0.65rem' }}>
+                                                                        <FiCheckCircle size={10} /> {reviewSummary.verifiedCount} Verified
+                                                                    </span>
+                                                                )}
                                                             </div>
-                                                            <div className="fw-bold text-dark" style={{ fontSize: '0.92rem' }}>
+                                                            <div className="fw-bold text-dark" style={{ fontSize: '0.94rem' }}>
                                                                 {reviewSummary.totalReviews >= 100 
-                                                                    ? `${reviewSummary.totalReviews}+ Verified Reviews` 
-                                                                    : `${reviewSummary.totalReviews} ${reviewSummary.totalReviews === 1 ? 'Verified Review' : 'Verified Reviews'}`}
+                                                                    ? `${reviewSummary.totalReviews}+ Customer Reviews` 
+                                                                    : `${reviewSummary.totalReviews} ${reviewSummary.totalReviews === 1 ? 'Customer Review' : 'Customer Reviews'}`}
                                                             </div>
-                                                            <div className="text-muted" style={{ fontSize: '0.72rem' }}>
+                                                            <div className="text-muted" style={{ fontSize: '0.73rem' }}>
                                                                 Overall guest satisfaction score
                                                             </div>
                                                         </div>
@@ -2773,7 +2762,7 @@ const VenueDetailsPage = () => {
                                                 </div>
 
                                                 {/* Right Column: 5 Full-Width Linear Progress Bars (100% Aligned) */}
-                                                <div className="col-12 col-md-8 ps-md-3">
+                                                <div className="col-12 col-md-7 review-summary-right">
                                                     <div className="d-flex flex-column gap-2">
                                                         {ASPECT_CONFIG.map(aspect => {
                                                             const score = reviewSummary.aspectAverages?.[aspect.key] || 0;
@@ -2837,18 +2826,18 @@ const VenueDetailsPage = () => {
                                                     </span>
                                                     <div>
                                                         <div className="fw-bold d-flex align-items-center gap-2" style={{ fontSize: '0.92rem' }}>
-                                                            <span>Customer Event Media Gallery</span>
+                                                            <span>Event Photos &amp; Highlights</span>
                                                             <span className="badge rounded-pill bg-white text-dark fw-bold px-2 py-0.5" style={{ fontSize: '0.68rem' }}>
-                                                                {customerMedia.length} {customerMedia.length === 1 ? 'Upload' : 'Uploads'}
+                                                                {customerMedia.length} {customerMedia.length === 1 ? 'Item' : 'Items'}
                                                             </span>
                                                         </div>
                                                         <div className="text-white-50 small" style={{ fontSize: '0.72rem' }}>
-                                                            Real moments captured by verified event hosts and guests
+                                                            Real celebrations and venue setups shared by past hosts and guests
                                                         </div>
                                                     </div>
                                                 </div>
                                                 <span className="text-white-50 small d-none d-md-inline" style={{ fontSize: '0.72rem' }}>
-                                                    Click to open interactive lightbox
+                                                    Click any item to preview
                                                 </span>
                                             </div>
 
@@ -2908,31 +2897,42 @@ const VenueDetailsPage = () => {
                                     )}
 
                                     {/* Action & Filter Toolbar */}
-                                    <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 rounded-4 bg-white border shadow-2xs mb-3">
-                                        {/* Filter Pills */}
-                                        <div className="d-flex align-items-center gap-1 overflow-auto" style={{ maxWidth: '100%' }}>
-                                            <span className="text-muted fw-bold text-uppercase px-2" style={{ fontSize: '0.65rem', letterSpacing: '0.05em' }}>
+                                    <div className="p-3 rounded-4 bg-white border shadow-2xs mb-3">
+                                        {/* Row 1: Filter Pills */}
+                                        <div className="d-flex flex-wrap align-items-center gap-2 pb-2 mb-2 border-bottom" style={{ borderColor: '#f1f5f9' }}>
+                                            <span className="text-muted fw-bold text-uppercase me-1" style={{ fontSize: '0.66rem', letterSpacing: '0.06em' }}>
                                                 Filter:
                                             </span>
-                                            
-                                            {/* All / Star Filters */}
-                                            {['all', '5', '4', '3', '2', '1'].map(f => (
-                                                <button
-                                                    key={f}
-                                                    type="button"
-                                                    onClick={() => { setReviewRatingFilter(f); setVisibleReviewsCount(5); }}
-                                                    className={`btn btn-sm rounded-pill px-2.5 py-0.5 fw-semibold transition-all ${
-                                                        reviewRatingFilter === f && reviewFilterType === 'all'
-                                                            ? 'btn-dark text-white shadow-2xs' 
-                                                            : 'btn-light text-muted border-0 hover-bg-light'
-                                                    }`}
-                                                    style={{ fontSize: '0.72rem', whiteSpace: 'nowrap' }}
-                                                >
-                                                    {f === 'all' ? 'All Stars' : `${f} ★`}
-                                                </button>
-                                            ))}
 
-                                            <div className="border-start mx-1" style={{ height: '18px' }}></div>
+                                            {/* All / Star Filters */}
+                                            {['all', '5', '4', '3', '2', '1'].map(f => {
+                                                const isActive = f === 'all'
+                                                    ? (reviewRatingFilter === 'all' && reviewFilterType === 'all')
+                                                    : reviewRatingFilter === f;
+                                                return (
+                                                    <button
+                                                        key={f}
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setReviewRatingFilter(f);
+                                                            if (f === 'all') {
+                                                                setReviewFilterType('all');
+                                                            }
+                                                            setVisibleReviewsCount(5);
+                                                        }}
+                                                        className={`btn btn-sm rounded-pill fw-semibold transition-all ${
+                                                            isActive
+                                                                ? 'btn-dark text-white shadow-2xs'
+                                                                : 'btn-light text-muted border-0'
+                                                        }`}
+                                                        style={{ fontSize: '0.72rem', padding: '5px 12px', whiteSpace: 'nowrap' }}
+                                                    >
+                                                        {f === 'all' ? 'All Stars' : `${f} ★`}
+                                                    </button>
+                                                );
+                                            })}
+
+                                            <div className="d-none d-sm-block border-start mx-1" style={{ height: '18px' }} />
 
                                             {/* Media Filter Pill */}
                                             <button
@@ -2941,14 +2941,14 @@ const VenueDetailsPage = () => {
                                                     setReviewFilterType(reviewFilterType === 'media' ? 'all' : 'media');
                                                     setVisibleReviewsCount(5);
                                                 }}
-                                                className={`btn btn-sm rounded-pill px-2.5 py-0.5 fw-semibold d-inline-flex align-items-center gap-1 transition-all ${
+                                                className={`btn btn-sm rounded-pill fw-semibold d-inline-flex align-items-center gap-1.5 transition-all ${
                                                     reviewFilterType === 'media'
                                                         ? 'btn-danger text-white shadow-2xs'
-                                                        : 'btn-light text-muted border-0 hover-bg-light'
+                                                        : 'btn-light text-muted border-0'
                                                 }`}
-                                                style={{ fontSize: '0.72rem', whiteSpace: 'nowrap' }}
+                                                style={{ fontSize: '0.72rem', padding: '5px 12px', whiteSpace: 'nowrap' }}
                                             >
-                                                <FiCamera size={11} />
+                                                <FiCamera size={12} />
                                                 <span>With Media ({reviewSummary?.mediaCount || customerMedia.length})</span>
                                             </button>
 
@@ -2959,46 +2959,69 @@ const VenueDetailsPage = () => {
                                                     setReviewFilterType(reviewFilterType === 'verified' ? 'all' : 'verified');
                                                     setVisibleReviewsCount(5);
                                                 }}
-                                                className={`btn btn-sm rounded-pill px-2.5 py-0.5 fw-semibold d-inline-flex align-items-center gap-1 transition-all ${
+                                                className={`btn btn-sm rounded-pill fw-semibold d-inline-flex align-items-center gap-1.5 transition-all ${
                                                     reviewFilterType === 'verified'
                                                         ? 'btn-success text-white shadow-2xs'
-                                                        : 'btn-light text-muted border-0 hover-bg-light'
+                                                        : 'btn-light text-muted border-0'
                                                 }`}
-                                                style={{ fontSize: '0.72rem', whiteSpace: 'nowrap' }}
+                                                style={{ fontSize: '0.72rem', padding: '5px 12px', whiteSpace: 'nowrap' }}
                                             >
-                                                <FiCheckCircle size={11} />
+                                                <FiCheckCircle size={12} />
                                                 <span>Verified Hosts ({reviewSummary?.verifiedCount || reviews.filter(r => r.isVerifiedBooking).length})</span>
                                             </button>
                                         </div>
 
-                                        {/* Right: Sort & Write Review Trigger */}
-                                        <div className="d-flex align-items-center gap-2 ms-auto">
-                                            <select
-                                                className="form-select form-select-sm rounded-pill border bg-light shadow-2xs"
-                                                style={{ fontSize: '0.72rem', width: 'auto', paddingRight: '1.8rem', height: '32px' }}
-                                                value={reviewSort}
-                                                onChange={(e) => setReviewSort(e.target.value)}
-                                            >
-                                                <option value="newest">Most Recent</option>
-                                                <option value="highest">Highest Rated</option>
-                                                <option value="lowest">Lowest Rated</option>
-                                                <option value="helpful">Most Helpful</option>
-                                            </select>
+                                        {/* Row 2: Count Summary + Sort & Write Review */}
+                                        <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-1">
+                                            <div className="d-flex align-items-center gap-2">
+                                                <span className="text-muted small fw-medium" style={{ fontSize: '0.76rem' }}>
+                                                    Showing <strong className="text-dark">{filteredReviews.length}</strong> {filteredReviews.length === 1 ? 'review' : 'reviews'}
+                                                </span>
+                                                {(reviewRatingFilter !== 'all' || reviewFilterType !== 'all') && (
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-link btn-sm p-0 text-danger text-decoration-none fw-bold"
+                                                        style={{ fontSize: '0.72rem' }}
+                                                        onClick={() => {
+                                                            setReviewRatingFilter('all');
+                                                            setReviewFilterType('all');
+                                                            setVisibleReviewsCount(5);
+                                                        }}
+                                                    >
+                                                        Reset
+                                                    </button>
+                                                )}
+                                            </div>
 
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowReviewForm(!showReviewForm)}
-                                                className="btn btn-sm rounded-pill px-3 py-1 fw-bold d-inline-flex align-items-center gap-1.5 shadow-xs text-white"
-                                                style={{ 
-                                                    background: 'linear-gradient(135deg, #be123c 0%, #9f1239 100%)', 
-                                                    border: 'none', 
-                                                    fontSize: '0.75rem',
-                                                    height: '32px'
-                                                }}
-                                            >
-                                                <FiEdit3 size={12} />
-                                                <span>{showReviewForm ? 'Cancel' : 'Write Review'}</span>
-                                            </button>
+                                            <div className="d-flex align-items-center gap-2 ms-auto">
+                                                <select
+                                                    className="form-select form-select-sm rounded-pill border bg-light shadow-2xs"
+                                                    style={{ fontSize: '0.74rem', width: 'auto', paddingLeft: '12px', paddingRight: '2rem', height: '34px', fontWeight: 600, color: '#334155' }}
+                                                    value={reviewSort}
+                                                    onChange={(e) => setReviewSort(e.target.value)}
+                                                >
+                                                    <option value="newest">Most Recent</option>
+                                                    <option value="highest">Highest Rated</option>
+                                                    <option value="lowest">Lowest Rated</option>
+                                                    <option value="helpful">Most Helpful</option>
+                                                </select>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowReviewForm(!showReviewForm)}
+                                                    className="btn btn-sm rounded-pill px-3 fw-bold d-inline-flex align-items-center gap-1.5 shadow-xs text-white"
+                                                    style={{
+                                                        background: 'linear-gradient(135deg, #be123c 0%, #9f1239 100%)',
+                                                        border: 'none',
+                                                        fontSize: '0.75rem',
+                                                        height: '34px',
+                                                        whiteSpace: 'nowrap'
+                                                    }}
+                                                >
+                                                    <FiEdit3 size={12} />
+                                                    <span>{showReviewForm ? 'Cancel' : 'Write Review'}</span>
+                                                </button>
+                                            </div>
                                         </div>
                                     </div>
 
@@ -3049,13 +3072,16 @@ const VenueDetailsPage = () => {
                                                             </div>
                                                         ) : (
                                                             <div 
-                                                                className="d-flex align-items-center gap-2.5 p-3 rounded-4 mb-3.5 border"
+                                                                className="d-flex align-items-center gap-3 p-3 rounded-4 mb-3.5 border"
                                                                 style={{ background: '#f8fafc', borderColor: '#e2e8f0' }}
                                                             >
-                                                                <div className="rounded-circle p-1.5 bg-primary bg-opacity-10 text-primary d-inline-flex flex-shrink-0">
+                                                                <div
+                                                                    className="rounded-circle bg-primary bg-opacity-10 text-primary d-inline-flex align-items-center justify-content-center flex-shrink-0"
+                                                                    style={{ width: '34px', height: '34px' }}
+                                                                >
                                                                     <FiShield size={16} />
                                                                 </div>
-                                                                <div className="text-muted small" style={{ fontSize: '0.75rem', lineHeight: '1.45' }}>
+                                                                <div className="text-muted small" style={{ fontSize: '0.76rem', lineHeight: '1.5' }}>
                                                                     <strong className="text-dark">Authentic Community Reviews:</strong> Share your candid experience. If you booked through Mehfil One, your booking is automatically cross-referenced and verified.
                                                                 </div>
                                                             </div>
@@ -3177,8 +3203,8 @@ const VenueDetailsPage = () => {
                                                                                     </div>
 
                                                                                     {/* Bottom row: Subtitle + Stars */}
-                                                                                    <div className="d-flex align-items-center justify-content-between gap-2 pt-1 border-top border-light">
-                                                                                        <span className="text-muted text-truncate small" style={{ fontSize: '0.68rem', maxWidth: '140px' }}>
+                                                                                    <div className="d-flex align-items-center justify-content-between gap-2 pt-2 mt-1 border-top border-light">
+                                                                                        <span className="text-muted small" style={{ fontSize: '0.69rem', flex: 1, minWidth: 0, lineHeight: 1.3 }}>
                                                                                             {aspect.desc}
                                                                                         </span>
                                                                                         <div className="d-flex align-items-center gap-1">
@@ -3237,15 +3263,15 @@ const VenueDetailsPage = () => {
                                                                                 </span>
                                                                             </div>
 
-                                                                            <div className="d-flex align-items-center justify-content-between pt-1 border-top border-secondary border-opacity-25">
-                                                                                <span className="text-white-50 small" style={{ fontSize: '0.68rem' }}>
+                                                                            <div className="d-flex align-items-center justify-content-between pt-2 mt-1 border-top border-secondary border-opacity-25">
+                                                                                <span className="text-white-50 small" style={{ fontSize: '0.7rem' }}>
                                                                                     Mean score of 5 aspects above
                                                                                 </span>
-                                                                                <div className="d-flex align-items-center gap-1.5">
+                                                                                <div className="d-flex align-items-center gap-2">
                                                                                     <span className="h5 fw-bolder mb-0 text-white lh-1">
                                                                                         {newReview.rating.toFixed(1)}
                                                                                     </span>
-                                                                                    <div className="d-flex align-items-center gap-0.5">
+                                                                                    <div className="d-flex align-items-center gap-1">
                                                                                         {[1, 2, 3, 4, 5].map(s => (
                                                                                             <FiStar 
                                                                                                 key={s} 
@@ -3973,22 +3999,47 @@ const VenueDetailsPage = () => {
                             </div>
 
                             <div className="p-4 rounded-4 border bg-white shadow-sm">
-                                <h6 className="fw-bold mb-3">Quick Support</h6>
+                                <h6 className="fw-bold mb-1">Quick Support</h6>
+                                {(venue.vendorId?.fullName || venue.vendorId?.businessName || venue.ownerName) && (
+                                    <div className="text-muted small mb-3">
+                                        {venue.vendorId?.businessName || venue.vendorId?.fullName || venue.ownerName}
+                                    </div>
+                                )}
                                 <div className="d-flex flex-column gap-3">
-                                    <div className="d-flex align-items-center gap-3">
-                                        <div className="p-2 bg-light rounded-3 text-danger"><FiPhone size={16} /></div>
-                                        <div>
-                                            <div className="text-muted" style={{ fontSize: '0.65rem' }}>Call Us</div>
-                                            <div className="fw-bold small">+91 98765 43210</div>
-                                        </div>
-                                    </div>
-                                    <div className="d-flex align-items-center gap-3">
-                                        <div className="p-2 bg-light rounded-3 text-danger"><FiMail size={16} /></div>
-                                        <div>
-                                            <div className="text-muted" style={{ fontSize: '0.65rem' }}>Email Us</div>
-                                            <div className="fw-bold small">support@mehfilone.in</div>
-                                        </div>
-                                    </div>
+                                    {(() => {
+                                        const vendorPhone = venue.vendorId?.phone || venue.mobile;
+                                        const vendorEmail = venue.vendorId?.email || venue.email;
+                                        return (
+                                            <>
+                                                <div className="d-flex align-items-center gap-3">
+                                                    <div className="p-2 bg-light rounded-3 text-danger"><FiPhone size={16} /></div>
+                                                    <div>
+                                                        <div className="text-muted" style={{ fontSize: '0.65rem' }}>Call Vendor</div>
+                                                        {vendorPhone ? (
+                                                            <a href={`tel:${vendorPhone}`} className="fw-bold small text-dark text-decoration-none">
+                                                                {vendorPhone}
+                                                            </a>
+                                                        ) : (
+                                                            <div className="fw-bold small text-muted">Not provided</div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                <div className="d-flex align-items-center gap-3">
+                                                    <div className="p-2 bg-light rounded-3 text-danger"><FiMail size={16} /></div>
+                                                    <div style={{ minWidth: 0 }}>
+                                                        <div className="text-muted" style={{ fontSize: '0.65rem' }}>Email Vendor</div>
+                                                        {vendorEmail ? (
+                                                            <a href={`mailto:${vendorEmail}`} className="fw-bold small text-dark text-decoration-none text-break">
+                                                                {vendorEmail}
+                                                            </a>
+                                                        ) : (
+                                                            <div className="fw-bold small text-muted">Not provided</div>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            </>
+                                        );
+                                    })()}
                                 </div>
                             </div>
                         </div>
@@ -4248,13 +4299,20 @@ const VenueDetailsPage = () => {
                                         <button
                                             key={mode.id}
                                             type="button"
-                                            onClick={() => setProposalForm(prev => ({
-                                                ...prev,
-                                                pricingMode: mode.id,
-                                                guests: mode.id === 'corporate'
-                                                    ? (venue.corporateDayPackages[0]?.minDelegates || 20)
-                                                    : prev.guests
-                                            }))}
+                                            onClick={() => setProposalForm(prev => {
+                                                if (mode.id === 'corporate' && (prev.corporateGuests === '' || prev.corporateGuests === undefined)) {
+                                                    const activePkg = (venue.corporateDayPackages || [])[Number(prev.corporatePackageIdx) || 0];
+                                                    return {
+                                                        ...prev,
+                                                        pricingMode: mode.id,
+                                                        corporateGuests: activePkg?.minDelegates || 20
+                                                    };
+                                                }
+                                                return {
+                                                    ...prev,
+                                                    pricingMode: mode.id
+                                                };
+                                            })}
                                             style={{
                                                 flex: 1,
                                                 padding: '9px 12px',
@@ -4285,11 +4343,19 @@ const VenueDetailsPage = () => {
                                         onChange={(e) => {
                                             const idx = Number(e.target.value);
                                             const pkg = venue.corporateDayPackages[idx];
-                                            setProposalForm(prev => ({
-                                                ...prev,
-                                                corporatePackageIdx: idx,
-                                                guests: pkg?.minDelegates || prev.guests || 20
-                                            }));
+                                            const nextMin = Number(pkg?.minDelegates) || 15;
+                                            const nextMax = Math.max(nextMin, Number(pkg?.maxDelegates) || 200);
+                                            setProposalForm(prev => {
+                                                const preferred = delegateCounts[idx] !== undefined
+                                                    ? Number(delegateCounts[idx])
+                                                    : Number(prev.corporateGuests || nextMin);
+                                                const clamped = Math.min(nextMax, Math.max(nextMin, Number.isNaN(preferred) ? nextMin : preferred));
+                                                return {
+                                                    ...prev,
+                                                    corporatePackageIdx: idx,
+                                                    corporateGuests: clamped
+                                                };
+                                            });
                                         }}
                                         style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1.5px solid #e2e8f0' }}
                                     >
@@ -4300,33 +4366,51 @@ const VenueDetailsPage = () => {
                                         ))}
                                     </select>
                                 </div>
-                                <div style={{ marginBottom: '14px' }}>
-                                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '6px' }}>
-                                        Number of Delegates *
-                                    </label>
-                                    <input
-                                        type="number"
-                                        value={proposalForm.guests}
-                                        onChange={(e) => setProposalForm({ ...proposalForm, guests: e.target.value })}
-                                        placeholder="e.g. 50"
-                                        style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1.5px solid #e2e8f0', boxSizing: 'border-box' }}
-                                    />
-                                </div>
                                 {(() => {
                                     const cp = (venue.corporateDayPackages || [])[Number(proposalForm.corporatePackageIdx) || 0];
-                                    const dCount = Number(proposalForm.guests) || 0;
+                                    const minD = Number(cp?.minDelegates) || 15;
+                                    const maxD = Math.max(minD, Number(cp?.maxDelegates) || 200);
+                                    const rawGuests = proposalForm.corporateGuests;
+                                    const numericGuests = rawGuests === '' || rawGuests === undefined ? minD : Number(rawGuests);
+                                    const dCount = Math.min(maxD, Math.max(minD, Number.isNaN(numericGuests) ? minD : numericGuests));
                                     const sub = dCount * (Number(cp?.pricePerDelegate) || 0);
                                     return (
-                                        <div style={{ padding: '12px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', marginBottom: '16px', fontSize: '0.82rem' }}>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                                                <span style={{ color: '#64748b' }}>Subtotal ({dCount} × ₹{cp?.pricePerDelegate || 0}):</span>
-                                                <strong>₹{sub.toLocaleString('en-IN')}</strong>
+                                        <>
+                                            <div style={{ marginBottom: '14px' }}>
+                                                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, marginBottom: '6px' }}>
+                                                    Number of Delegates ({minD}–{maxD}) *
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min={minD}
+                                                    max={maxD}
+                                                    value={rawGuests !== undefined ? rawGuests : minD}
+                                                    onChange={(e) => {
+                                                        const val = e.target.value;
+                                                        if (val === '') {
+                                                            setProposalForm({ ...proposalForm, corporateGuests: '' });
+                                                            return;
+                                                        }
+                                                        const parsed = parseInt(val, 10);
+                                                        if (Number.isNaN(parsed)) return;
+                                                        setProposalForm({ ...proposalForm, corporateGuests: parsed > maxD ? maxD : Math.max(0, parsed) });
+                                                    }}
+                                                    onBlur={() => setProposalForm(prev => ({ ...prev, corporateGuests: dCount }))}
+                                                    placeholder={`e.g. ${minD}`}
+                                                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: '1.5px solid #e2e8f0', boxSizing: 'border-box' }}
+                                                />
                                             </div>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                                <span style={{ color: '#64748b' }}>Est. Total (incl. 18% GST):</span>
-                                                <strong style={{ color: '#be123c' }}>₹{Math.round(sub * 1.18).toLocaleString('en-IN')}</strong>
+                                            <div style={{ padding: '12px', borderRadius: '12px', background: '#f8fafc', border: '1px solid #e2e8f0', marginBottom: '16px', fontSize: '0.82rem' }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
+                                                    <span style={{ color: '#64748b' }}>Subtotal ({dCount} × ₹{cp?.pricePerDelegate || 0}):</span>
+                                                    <strong>₹{sub.toLocaleString('en-IN')}</strong>
+                                                </div>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                                                    <span style={{ color: '#64748b' }}>Est. Total (incl. 18% GST):</span>
+                                                    <strong style={{ color: '#be123c' }}>₹{Math.round(sub * 1.18).toLocaleString('en-IN')}</strong>
+                                                </div>
                                             </div>
-                                        </div>
+                                        </>
                                     );
                                 })()}
                             </>
@@ -4384,6 +4468,36 @@ const VenueDetailsPage = () => {
                     overflow-x: clip;
                     width: 100%;
                     max-width: 100vw;
+                }
+                /* Scoped half-step spacing utilities so Bootstrap 5 matches intended spacing */
+                .venue-details-page .gap-0\\.5 { gap: 0.2rem !important; }
+                .venue-details-page .gap-1\\.5 { gap: 0.45rem !important; }
+                .venue-details-page .gap-2\\.5 { gap: 0.7rem !important; }
+                .venue-details-page .g-2\\.5 { --bs-gutter-x: 0.75rem; --bs-gutter-y: 0.75rem; }
+                .venue-details-page .p-1\\.5 { padding: 0.4rem !important; }
+                .venue-details-page .p-2\\.5 { padding: 0.75rem !important; }
+                .venue-details-page .p-3\\.5 { padding: 1.25rem !important; }
+                .venue-details-page .px-2\\.5 { padding-left: 0.7rem !important; padding-right: 0.7rem !important; }
+                .venue-details-page .px-3\\.5 { padding-left: 1rem !important; padding-right: 1rem !important; }
+                .venue-details-page .py-0\\.5 { padding-top: 0.25rem !important; padding-bottom: 0.25rem !important; }
+                .venue-details-page .py-1\\.5 { padding-top: 0.45rem !important; padding-bottom: 0.45rem !important; }
+                .venue-details-page .py-2\\.5 { padding-top: 0.65rem !important; padding-bottom: 0.65rem !important; }
+                .venue-details-page .m-1\\.5 { margin: 0.4rem !important; }
+                .venue-details-page .mt-1\\.5 { margin-top: 0.4rem !important; }
+                .venue-details-page .mb-0\\.5 { margin-bottom: 0.2rem !important; }
+                .venue-details-page .mb-1\\.5 { margin-bottom: 0.45rem !important; }
+                .venue-details-page .mb-2\\.5 { margin-bottom: 0.75rem !important; }
+                .venue-details-page .mb-3\\.5 { margin-bottom: 1.25rem !important; }
+                .venue-details-page .ms-0\\.5 { margin-left: 0.25rem !important; }
+                .venue-details-page .shadow-2xs { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important; }
+                .venue-details-page .shadow-xs { box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06) !important; }
+                @media (min-width: 768px) {
+                    .review-summary-left { padding-right: 1.25rem; }
+                    .review-summary-right { padding-left: 1.5rem; border-left: 1px solid #edf2f7; }
+                }
+                @media (max-width: 767px) {
+                    .review-summary-left { padding-bottom: 1rem; border-bottom: 1px solid #edf2f7; }
+                    .review-summary-right { padding-top: 0.75rem; }
                 }
                 .venue-tab-link:hover {
                     color: #0f172a !important;

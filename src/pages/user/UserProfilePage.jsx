@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import {
     FiUser, FiMail, FiPhone, FiMapPin, FiLogOut, FiArrowLeft,
-    FiEdit3, FiAward, FiSettings, FiCalendar, FiCamera, FiX,
+    FiEdit3, FiAward, FiSettings, FiCalendar, FiCamera, FiX, FiTrash2,
     FiCheckCircle, FiClock, FiActivity, FiStar, FiGrid, FiList, FiHome, FiHeart, FiXCircle, FiMessageCircle, FiVideo, FiExternalLink
 } from 'react-icons/fi';
 import { API_URL } from '../../utils/function';
@@ -102,7 +102,7 @@ const UserProfilePage = () => {
         setConversations(prev => prev.map(c => c.contactId === id ? { ...c, unreadCount: 0 } : c));
     };
 
-    const [editData, setEditData] = useState({ fullName: '', profileImage: null });
+    const [editData, setEditData] = useState({ fullName: '', profileImage: null, removeProfileImage: false });
     const [updating, setUpdating] = useState(false);
     const [previewUrl, setPreviewUrl] = useState(null);
     const [previewLoading, setPreviewLoading] = useState(false);
@@ -116,7 +116,7 @@ const UserProfilePage = () => {
             }
             const res = await axios.get(`${API_URL}/users/${storedUser.id}`);
             setUser(res.data);
-            setEditData({ fullName: res.data.fullName, profileImage: null });
+            setEditData({ fullName: res.data.fullName, profileImage: null, removeProfileImage: false });
             setLoading(false);
         } catch (err) {
             console.error(err);
@@ -185,6 +185,7 @@ const UserProfilePage = () => {
 
     const handleLogout = () => {
         localStorage.removeItem('user');
+        window.dispatchEvent(new Event('user-auth-changed'));
         navigate('/');
         window.location.reload();
     };
@@ -195,14 +196,26 @@ const UserProfilePage = () => {
             setUpdating(true);
             const formData = new FormData();
             formData.append('fullName', editData.fullName);
-            if (editData.profileImage) formData.append('profileImage', editData.profileImage);
+            if (editData.profileImage) {
+                formData.append('profileImage', editData.profileImage);
+            } else if (editData.removeProfileImage) {
+                formData.append('removeProfileImage', 'true');
+            }
 
             const res = await axios.put(`${API_URL}/users/${user._id}`, formData, {
                 headers: { 'Content-Type': 'multipart/form-data' }
             });
             setUser(res.data);
+            setEditData({ fullName: res.data.fullName, profileImage: null, removeProfileImage: false });
+            setPreviewUrl(null);
             const storedUser = JSON.parse(localStorage.getItem('user'));
-            localStorage.setItem('user', JSON.stringify({ ...storedUser, name: res.data.fullName }));
+            localStorage.setItem('user', JSON.stringify({
+                ...storedUser,
+                name: res.data.fullName,
+                profileImage: res.data.profileImage || null
+            }));
+            window.dispatchEvent(new Event('user-auth-changed'));
+            showToast('Profile updated successfully', 'success');
             setShowEditModal(false);
         } catch (err) {
             showToast('Failed to update', 'error');
@@ -289,7 +302,7 @@ const UserProfilePage = () => {
                                         </div>
                                     </div>
 
-                                    <button className="btn p-btn-primary w-100 mt-4 d-flex align-items-center justify-content-center gap-2" onClick={() => { setPreviewUrl(null); setPreviewLoading(false); setShowEditModal(true); }}>
+                                    <button className="btn p-btn-primary w-100 mt-4 d-flex align-items-center justify-content-center gap-2" onClick={() => { setEditData({ fullName: user.fullName, profileImage: null, removeProfileImage: false }); setPreviewUrl(null); setPreviewLoading(false); setShowEditModal(true); }}>
                                         <FiEdit3 /> Edit Profile
                                     </button>
                                 </div>
@@ -550,12 +563,12 @@ const UserProfilePage = () => {
                                     )}
                                 </div>
                             ) : activeTab === 'messages' ? (
-                                <div className="d-flex rounded-4 overflow-hidden border" style={{ height: '70vh', boxShadow: '0 4px 24px rgba(255,56,92,0.08)' }}>
+                                <div className="d-flex rounded-4 overflow-hidden border" style={{ height: '70vh', boxShadow: '0 4px 24px rgba(220,38,38,0.08)' }}>
                                     {/* Sidebar */}
                                     <div className={`bg-white border-end d-flex flex-column ${contactVendorId ? 'd-none d-md-flex' : 'w-100'}`} style={{ width: '300px', minWidth: '280px' }}>
-                                        <div style={{ padding: '18px 20px 14px', background: 'linear-gradient(135deg, #ff385c 0%, #e31c5f 100%)', flexShrink: 0 }}>
+                                        <div style={{ padding: '18px 20px 14px', background: 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)', flexShrink: 0 }}>
                                             <h5 style={{ color: '#fff', fontWeight: 700, margin: 0, fontSize: '1rem' }}>My Messages</h5>
-                                            <div style={{ color: 'rgba(255,255,255,0.7)', fontSize: '0.72rem', marginTop: '3px' }}>{conversations.length} conversation{conversations.length !== 1 ? 's' : ''}</div>
+                                            <div style={{ color: 'rgba(255,255,255,0.75)', fontSize: '0.72rem', marginTop: '3px' }}>{conversations.length} conversation{conversations.length !== 1 ? 's' : ''}</div>
                                         </div>
                                         <div style={{ flex: 1, overflowY: 'auto' }}>
                                             {conversations.length === 0 && !contactVendorId ? (
@@ -566,8 +579,8 @@ const UserProfilePage = () => {
                                             ) : (
                                                 <>
                                                     {contactVendorId && !conversations.find(c => c.contactId === contactVendorId) && (
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', background: 'linear-gradient(135deg, rgba(255,56,92,0.05), rgba(227,28,95,0.05))', borderLeft: '3px solid #ff385c', cursor: 'pointer' }}>
-                                                            <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'linear-gradient(135deg, #ff385c, #e31c5f)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: '0.9rem', flexShrink: 0 }}>N</div>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', background: 'linear-gradient(135deg, rgba(220,38,38,0.06), rgba(185,28,28,0.06))', borderLeft: '3px solid #dc2626', cursor: 'pointer' }}>
+                                                            <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'linear-gradient(135deg, #dc2626, #b91c1c)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: '0.9rem', flexShrink: 0 }}>N</div>
                                                             <div>
                                                                 <div style={{ fontWeight: 700, fontSize: '0.875rem', color: '#2d3748' }}>New Conversation</div>
                                                                 <div style={{ fontSize: '0.72rem', color: '#a0aec0', marginTop: '2px' }}>Contacting manager...</div>
@@ -580,10 +593,10 @@ const UserProfilePage = () => {
                                                         return (
                                                             <div
                                                                 key={conv.contactId}
-                                                                style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', cursor: 'pointer', borderBottom: '1px solid #f7f8fc', background: isActive ? 'linear-gradient(135deg, rgba(255,56,92,0.05), rgba(227,28,95,0.05))' : '#fff', borderLeft: isActive ? '3px solid #ff385c' : '3px solid transparent' }}
+                                                                style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '14px 16px', cursor: 'pointer', borderBottom: '1px solid #f7f8fc', background: isActive ? 'linear-gradient(135deg, rgba(220,38,38,0.06), rgba(185,28,28,0.06))' : '#fff', borderLeft: isActive ? '3px solid #dc2626' : '3px solid transparent' }}
                                                                 onClick={() => handleSelectVendor(conv.contactId)}
                                                             >
-                                                                <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: isActive ? 'linear-gradient(135deg, #ff385c, #e31c5f)' : 'linear-gradient(135deg, #4a5568, #718096)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: '0.9rem', flexShrink: 0, overflow: 'hidden' }}>
+                                                                <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: isActive ? 'linear-gradient(135deg, #dc2626, #b91c1c)' : 'linear-gradient(135deg, #4a5568, #718096)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: '0.9rem', flexShrink: 0, overflow: 'hidden' }}>
                                                                     {conv.contactImage ? (
                                                                         <img src={`${baseUrl}/${conv.contactImage}`} alt={conv.contactName} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                                     ) : (
@@ -597,7 +610,7 @@ const UserProfilePage = () => {
                                                                     </div>
                                                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '3px' }}>
                                                                         <div style={{ fontSize: '0.73rem', color: '#a0aec0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{conv.lastMessage}</div>
-                                                                        {conv.unreadCount > 0 && <span style={{ background: 'linear-gradient(135deg, #ff385c, #e31c5f)', color: '#fff', borderRadius: '50%', minWidth: '18px', height: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginLeft: '6px', padding: '0 4px' }}>{conv.unreadCount > 99 ? '99+' : conv.unreadCount}</span>}
+                                                                        {conv.unreadCount > 0 && <span style={{ background: 'linear-gradient(135deg, #dc2626, #b91c1c)', color: '#fff', borderRadius: '50%', minWidth: '18px', height: '18px', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.65rem', fontWeight: 700, flexShrink: 0, marginLeft: '6px', padding: '0 4px' }}>{conv.unreadCount > 99 ? '99+' : conv.unreadCount}</span>}
                                                                     </div>
                                                                 </div>
                                                             </div>
@@ -621,7 +634,7 @@ const UserProfilePage = () => {
                                                 onBack={() => setContactVendorId(null)}
                                             />
                                         ) : (
-                                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', background: 'linear-gradient(180deg, #f7f8fc 0%, #eef2ff 100%)', textAlign: 'center', padding: '40px' }}>
+                                            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', background: 'linear-gradient(180deg, #f8fafc 0%, #fef2f2 100%)', textAlign: 'center', padding: '40px' }}>
                                                 <div style={{ fontSize: '56px', marginBottom: '16px' }}>💬</div>
                                                 <h5 style={{ color: '#4a5568', fontWeight: 700 }}>No Chat Selected</h5>
                                                 <p style={{ color: '#a0aec0', fontSize: '0.875rem' }}>Select a conversation or contact a venue manager from any venue page.</p>
@@ -804,7 +817,10 @@ const UserProfilePage = () => {
 
                                                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', paddingTop: '10px', borderTop: '1px solid #f1f5f9' }}>
                                                         <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
-                                                            Event: <strong style={{ color: '#0f172a' }}>{tour.eventType}</strong> • Visitors: <strong style={{ color: '#0f172a' }}>{tour.guestCount}</strong>
+                                                            Event: <strong style={{ color: '#0f172a' }}>{tour.eventType}</strong>
+                                                            {tour.tourType !== 'video' && tour.guestCount && (
+                                                                <> • Visitors: <strong style={{ color: '#0f172a' }}>{tour.guestCount}</strong></>
+                                                            )}
                                                         </div>
                                                         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                                                             {tour.meetingLink && tour.status === 'confirmed' && (
@@ -866,7 +882,7 @@ const UserProfilePage = () => {
                         <div className="modal-content p-modal-content shadow-lg border-0">
                             <div className="p-modal-header d-flex justify-content-between align-items-center">
                                 <h5 className="modal-title fw-bold">Edit Profile Info</h5>
-                                <button type="button" className="btn-close" onClick={() => { setShowEditModal(false); setPreviewUrl(null); setPreviewLoading(false); }}></button>
+                                <button type="button" className="btn-close" onClick={() => { setShowEditModal(false); setEditData({ fullName: user.fullName, profileImage: null, removeProfileImage: false }); setPreviewUrl(null); setPreviewLoading(false); }}></button>
                             </div>
                             <div className="p-modal-body">
                                 <form onSubmit={handleUpdate}>
@@ -881,37 +897,58 @@ const UserProfilePage = () => {
                                                     </div>
                                                 ) : previewUrl ? (
                                                     <img src={previewUrl} alt="Preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                ) : user.profileImage ? (
+                                                ) : (user.profileImage && !editData.removeProfileImage) ? (
                                                     <img src={`${baseUrl}/${user.profileImage}`} alt="Current" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                                 ) : (
                                                     <FiUser size={30} />
                                                 )}
                                             </div>
                                             {!previewLoading && (
-                                                <label htmlFor="profile-upload" className="btn btn-danger btn-sm rounded-circle position-absolute bottom-0 end-0 p-2 shadow-lg border-2 border-white" style={{ cursor: 'pointer' }}>
+                                                <label htmlFor="profile-upload" className="btn btn-danger btn-sm rounded-circle position-absolute bottom-0 end-0 p-2 shadow-lg border-2 border-white" style={{ cursor: 'pointer' }} title="Upload Photo">
                                                     <FiCamera size={14} />
                                                     <input type="file" id="profile-upload" hidden onChange={(e) => {
                                                         const file = e.target.files[0];
                                                         if (file) {
                                                             setPreviewLoading(true);
-                                                            setEditData({ ...editData, profileImage: file });
+                                                            setEditData(prev => ({ ...prev, profileImage: file, removeProfileImage: false }));
                                                             // 800ms simulated transition loading delay for files
                                                             setTimeout(() => {
                                                                 setPreviewUrl(URL.createObjectURL(file));
                                                                 setPreviewLoading(false);
                                                             }, 800);
                                                         }
+                                                        e.target.value = '';
                                                     }} accept="image/*" />
                                                 </label>
                                             )}
                                         </div>
+
+                                        {!previewLoading && (previewUrl || (user.profileImage && !editData.removeProfileImage)) && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setPreviewUrl(null);
+                                                    setEditData(prev => ({ ...prev, profileImage: null, removeProfileImage: true }));
+                                                }}
+                                                className="btn btn-sm rounded-pill mt-3 px-3 py-1 fw-semibold d-inline-flex align-items-center gap-1"
+                                                style={{
+                                                    background: '#fff1f2',
+                                                    color: '#dc2626',
+                                                    border: '1px solid #fecdd3',
+                                                    fontSize: '0.78rem'
+                                                }}
+                                            >
+                                                <FiTrash2 size={13} />
+                                                <span>Remove Photo</span>
+                                            </button>
+                                        )}
                                     </div>
                                     <div className="mb-4">
                                         <label className="p-form-label">Display Name</label>
                                         <input type="text" className="form-control p-form-input" value={editData.fullName} onChange={(e) => setEditData({ ...editData, fullName: e.target.value })} required />
                                     </div>
                                     <div className="d-flex gap-2">
-                                        <button type="button" className="btn p-btn-outline flex-grow-1" onClick={() => { setShowEditModal(false); setPreviewUrl(null); setPreviewLoading(false); }}>Discard</button>
+                                        <button type="button" className="btn p-btn-outline flex-grow-1" onClick={() => { setShowEditModal(false); setEditData({ fullName: user.fullName, profileImage: null, removeProfileImage: false }); setPreviewUrl(null); setPreviewLoading(false); }}>Discard</button>
                                         <button type="submit" className="btn p-btn-primary flex-grow-1" disabled={updating}>
                                             {updating ? 'Saving Changes...' : 'Save Changes'}
                                         </button>

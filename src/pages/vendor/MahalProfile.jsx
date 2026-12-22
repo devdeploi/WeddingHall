@@ -131,7 +131,7 @@ const MahalProfile = () => {
         extraHourPrice: '',
         advanceAmount: '',
         refundPolicy: '',
-        discountMin: '',
+        discountMin: 0,
         discountMax: '',
         applyGst: false,
         bestPriceGuarantee: true,
@@ -546,20 +546,34 @@ const MahalProfile = () => {
     };
 
     const addCorporateDayPackage = () => {
+        const existing = currentHall.corporateDayPackages || [];
+        const hasFullDay = existing.some(p => (p.durationType || 'Full-Day') === 'Full-Day');
+        const hasHalfDay = existing.some(p => p.durationType === 'Half-Day');
+
+        if (hasFullDay && hasHalfDay) {
+            showToast('Only one Half-Day (4 Hours) and one Full-Day (8 Hours) package can be added.', 'error');
+            return;
+        }
+
+        const nextDurationType = !hasFullDay ? 'Full-Day' : 'Half-Day';
+        const isHalfDay = nextDurationType === 'Half-Day';
+
         setCurrentHall(prev => ({
             ...prev,
             corporateDayPackages: [
                 ...(prev.corporateDayPackages || []),
                 {
-                    packageName: 'Executive Full-Day Offsite',
-                    durationType: 'Full-Day',
-                    durationHours: 8,
-                    pricePerDelegate: 1499,
+                    packageName: isHalfDay ? 'Executive Half-Day Workshop' : 'Executive Full-Day Offsite',
+                    durationType: nextDurationType,
+                    durationHours: isHalfDay ? 4 : 8,
+                    pricePerDelegate: isHalfDay ? 899 : 1499,
                     minDelegates: 20,
                     maxDelegates: 150,
                     weekdaysOnly: false,
                     description: 'Complete corporate conference & offsite package per attendee.',
-                    inclusionsText: 'High-Speed Business Wi-Fi\nProjector / LED Wall & Wireless Mics\nWelcome Tea / Coffee & Cookies\nExecutive Buffet Lunch\nEvening Hi-Tea & Snacks\nNotepads, Pens & Bottled Water'
+                    inclusionsText: isHalfDay
+                        ? 'High-Speed Business Wi-Fi\nProjector / LED Wall & Wireless Mics\nWelcome Tea / Coffee & Cookies\nMid-Session Refreshments\nNotepads, Pens & Bottled Water'
+                        : 'High-Speed Business Wi-Fi\nProjector / LED Wall & Wireless Mics\nWelcome Tea / Coffee & Cookies\nExecutive Buffet Lunch\nEvening Hi-Tea & Snacks\nNotepads, Pens & Bottled Water'
                 }
             ]
         }));
@@ -574,6 +588,16 @@ const MahalProfile = () => {
 
     const handleCorporateDayPackageChange = (index, field, value) => {
         const updated = [...(currentHall.corporateDayPackages || [])];
+        if (field === 'durationType') {
+            const duplicateExists = updated.some(
+                (pkg, i) => i !== index && (pkg.durationType || 'Full-Day') === value
+            );
+            if (duplicateExists) {
+                showToast(`A ${value} corporate package already exists. You can only have one Half-Day and one Full-Day package.`, 'error');
+                return;
+            }
+        }
+
         updated[index] = { ...updated[index], [field]: value };
         if (field === 'durationType') {
             updated[index].durationHours = value === 'Half-Day' ? 4 : 8;
@@ -740,6 +764,14 @@ const MahalProfile = () => {
             return;
         }
 
+        const corpPackages = currentHall.corporateDayPackages || [];
+        const corpDurations = corpPackages.map(pkg => pkg.durationType || 'Full-Day');
+        if (new Set(corpDurations).size !== corpDurations.length) {
+            showToast('Only one Half-Day (4 Hours) and one Full-Day (8 Hours) corporate package is allowed.', 'error');
+            setLoading(false);
+            return;
+        }
+
         const formData = new FormData();
         formData.append('vendorId', userId);
 
@@ -850,11 +882,14 @@ const MahalProfile = () => {
         formData.append('seatingArrangements', JSON.stringify(cleanSeatingArrangements));
 
         // Virtual Tour & Floor Plan
+        const vtType = currentHall.virtualTour?.tourType || 'embed';
         const cleanVirtualTour = {
             enabled: Boolean(currentHall.virtualTour?.enabled),
-            tourType: currentHall.virtualTour?.tourType || 'embed',
+            tourType: vtType,
             embedUrl: currentHall.virtualTour?.embedUrl || '',
-            panoramaImage: typeof currentHall.virtualTour?.panoramaImage === 'string' ? currentHall.virtualTour.panoramaImage : ''
+            panoramaImage: vtType === 'embed'
+                ? ''
+                : (typeof currentHall.virtualTour?.panoramaImage === 'string' ? currentHall.virtualTour.panoramaImage : '')
         };
         formData.append('virtualTour', JSON.stringify(cleanVirtualTour));
 
@@ -1364,57 +1399,39 @@ const MahalProfile = () => {
                                                 <div className="col-md-6"><label className="form-label fw-bold small text-secondary">Advance Amount <span className="text-danger">*</span></label><input type="number" className="form-control" style={inputStyle} name="advanceAmount" value={currentHall.advanceAmount} onChange={handleFormChange} required /></div>
                                                 <div className="col-md-6">
                                                     <label className="form-label fw-bold small text-secondary d-flex align-items-center gap-2">
-                                                        Discount Range
+                                                        Max Discount
                                                         <span style={{ fontSize: '0.6rem', fontWeight: 700, background: '#fff3f4', color: '#e63946', border: '1px solid rgba(230,57,70,0.25)', borderRadius: 6, padding: '1px 7px', letterSpacing: '0.5px' }}>0 – 100%</span>
                                                     </label>
-                                                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                                                        {/* MIN tile */}
-                                                        <div style={{ border: '1.5px solid #e9ecef', borderRadius: 14, padding: '14px 16px', background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', transition: 'border-color 0.2s' }}
-                                                            onFocusCapture={e => e.currentTarget.style.borderColor = '#e63946'}
-                                                            onBlurCapture={e => e.currentTarget.style.borderColor = '#e9ecef'}
-                                                        >
-                                                            <div style={{ fontSize: '0.58rem', fontWeight: 700, color: '#e63946', letterSpacing: '1.2px', textTransform: 'uppercase', marginBottom: 6 }}>Min %</div>
-                                                            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2 }}>
-                                                                <input
-                                                                    type="number"
-                                                                    name="discountMin"
-                                                                    min="0"
-                                                                    max="100"
-                                                                    value={currentHall.discountMin || ''}
-                                                                    onChange={e => {
-                                                                        const v = Math.min(100, Math.max(0, Number(e.target.value)));
-                                                                        setCurrentHall(prev => ({ ...prev, discountMin: e.target.value === '' ? '' : v }));
-                                                                    }}
-                                                                    placeholder="0"
-                                                                    style={{ border: 'none', outline: 'none', background: 'transparent', width: '100%', fontSize: '2rem', fontWeight: 800, color: '#1a1a2e', lineHeight: 1, padding: 0 }}
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                        {/* MAX tile */}
-                                                        <div style={{ border: '1.5px solid #e9ecef', borderRadius: 14, padding: '14px 16px', background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', transition: 'border-color 0.2s' }}
-                                                            onFocusCapture={e => e.currentTarget.style.borderColor = '#6366f1'}
-                                                            onBlurCapture={e => e.currentTarget.style.borderColor = '#e9ecef'}
-                                                        >
-                                                            <div style={{ fontSize: '0.58rem', fontWeight: 700, color: '#6366f1', letterSpacing: '1.2px', textTransform: 'uppercase', marginBottom: 6 }}>Max %</div>
-                                                            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 2 }}>
-                                                                <input
-                                                                    type="number"
-                                                                    name="discountMax"
-                                                                    min="0"
-                                                                    max="100"
-                                                                    value={currentHall.discountMax || ''}
-                                                                    onChange={e => {
-                                                                        const v = Math.min(100, Math.max(0, Number(e.target.value)));
-                                                                        setCurrentHall(prev => ({ ...prev, discountMax: e.target.value === '' ? '' : v }));
-                                                                    }}
-                                                                    placeholder="100"
-                                                                    style={{ border: 'none', outline: 'none', background: 'transparent', width: '100%', fontSize: '2rem', fontWeight: 800, color: '#1a1a2e', lineHeight: 1, padding: 0 }}
-                                                                />
-                                                            </div>
+                                                    <div style={{ border: '1.5px solid #e9ecef', borderRadius: 14, padding: '14px 16px', background: '#fff', boxShadow: '0 2px 8px rgba(0,0,0,0.04)', transition: 'border-color 0.2s' }}
+                                                        onFocusCapture={e => e.currentTarget.style.borderColor = '#e63946'}
+                                                        onBlurCapture={e => e.currentTarget.style.borderColor = '#e9ecef'}
+                                                    >
+                                                        <div style={{ fontSize: '0.58rem', fontWeight: 700, color: '#e63946', letterSpacing: '1.2px', textTransform: 'uppercase', marginBottom: 6 }}>Max Discount % (0% – User Choice)</div>
+                                                        <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
+                                                            <input
+                                                                type="number"
+                                                                name="discountMax"
+                                                                className="hide-spinners"
+                                                                min="0"
+                                                                max="100"
+                                                                value={currentHall.discountMax ?? ''}
+                                                                onChange={e => {
+                                                                    const raw = e.target.value;
+                                                                    if (raw === '') {
+                                                                        setCurrentHall(prev => ({ ...prev, discountMin: 0, discountMax: '' }));
+                                                                        return;
+                                                                    }
+                                                                    const v = Math.min(100, Math.max(0, Number(raw)));
+                                                                    setCurrentHall(prev => ({ ...prev, discountMin: 0, discountMax: v }));
+                                                                }}
+                                                                placeholder="0"
+                                                                style={{ border: 'none', outline: 'none', background: 'transparent', width: '100%', fontSize: '2rem', fontWeight: 800, color: '#1a1a2e', lineHeight: 1, padding: 0 }}
+                                                            />
+                                                            <span style={{ fontSize: '1.25rem', fontWeight: 800, color: '#94a3b8' }}>%</span>
                                                         </div>
                                                     </div>
                                                     {/* Unique Discount Indicator */}
-                                                    {(currentHall.discountMin !== '' || currentHall.discountMax !== '') && (
+                                                    {currentHall.discountMax !== '' && Number(currentHall.discountMax) > 0 && (
                                                         <div style={{ marginTop: 14 }}>
                                                             <div style={{
                                                                 background: 'linear-gradient(135deg, rgba(230,57,70,0.06) 0%, rgba(99,102,241,0.06) 100%)',
@@ -1438,7 +1455,7 @@ const MahalProfile = () => {
                                                                     <div>
                                                                         <div style={{ fontSize: '0.62rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 2 }}>Active Offer</div>
                                                                         <div style={{ fontSize: '0.9rem', fontWeight: 800, color: '#1a1a2e', lineHeight: 1 }}>
-                                                                            <span style={{ color: '#e63946' }}>{currentHall.discountMin || 0}%</span> <span style={{ fontSize: '0.75rem', color: '#64748b', margin: '0 2px' }}>to</span> <span style={{ color: '#6366f1' }}>{currentHall.discountMax || 0}%</span> Off
+                                                                            Up to <span style={{ color: '#e63946' }}>{currentHall.discountMax || 0}%</span> Off
                                                                         </div>
                                                                     </div>
                                                                 </div>
@@ -1831,30 +1848,30 @@ const MahalProfile = () => {
                                                                 className="form-select" 
                                                                 style={inputStyle}
                                                                 name="tourType"
-                                                                value={currentHall.virtualTour?.tourType || 'panorama'}
+                                                                value={currentHall.virtualTour?.tourType || 'embed'}
                                                                 onChange={(e) => handleFormChange(e, 'virtualTour')}
                                                             >
-                                                                <option value="panorama">Equirectangular 360° Photo (3D WebGL - Direct In-App)</option>
-                                                                <option value="embed">3rd-Party Embed (Matterport / Kuula)</option>
+                                                                <option value="panorama">Equirectangular 360° Photo (3D WebGL - Best Full 360°)</option>
+                                                                <option value="embed">3rd-Party Embed (Google Street View / Matterport / Kuula)</option>
                                                             </select>
                                                         </div>
 
                                                         {(currentHall.virtualTour?.tourType || 'embed') === 'embed' ? (
                                                             <div className="col-md-7">
                                                                 <label className="form-label fw-bold small text-secondary">
-                                                                    Embed Link / Iframe URL <span className="text-danger">*</span>
+                                                                    Embed Link / Iframe HTML <span className="text-danger">*</span>
                                                                 </label>
                                                                 <input 
-                                                                    type="url" 
+                                                                    type="text" 
                                                                     className="form-control" 
                                                                     style={inputStyle}
                                                                     name="embedUrl" 
                                                                     value={currentHall.virtualTour?.embedUrl || ''} 
-                                                                    placeholder="e.g. https://my.matterport.com/show/?m=... or https://kuula.co/share/..."
+                                                                    placeholder="Paste <iframe ...> or link from Google Maps Street View, Kuula, Matterport..."
                                                                     onChange={(e) => handleFormChange(e, 'virtualTour')}
                                                                 />
                                                                 <span className="text-muted small" style={{ fontSize: '0.72rem' }}>
-                                                                    Paste embed code or link from Matterport, Kuula, YouTube 360, or Google Maps (Tip: In Google Maps, click ⋮ &gt; "Share or embed image" &gt; "Embed a map" &gt; Copy HTML).
+                                                                    Best for Google Maps: open Street View → click ⋮ → <strong>Share or embed image</strong> → <strong>Embed a map</strong> → Copy HTML (or paste a Kuula / Matterport / YouTube 360° link).
                                                                 </span>
                                                             </div>
                                                         ) : (
@@ -2182,163 +2199,351 @@ const MahalProfile = () => {
                                         </div>
                                     </div>
 
-                                    {/* 12. All-Inclusive Event Packages */}
-                                    <div className="col-12 col-xl-10">
-                                        <div className="card border-0 shadow-sm rounded-4 p-4">
-                                            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                                                <div>
-                                                    <h4 style={{ ...sectionTitleStyle, borderBottom: 'none', marginBottom: '2px' }}>12. All-Inclusive Event Packages</h4>
-                                                    <p className="text-muted small mb-0">Create turnkey bundles combining Hall + Food + Decor + AV at an attractive discounted package rate.</p>
+                                    {/* 12. All-Inclusive Event Packages (Executive Aligned UI) */}
+                                    <div className="col-12 col-xl-10 mx-auto">
+                                        <div
+                                            style={{
+                                                background: '#ffffff',
+                                                borderRadius: '20px',
+                                                padding: '28px',
+                                                boxShadow: '0 10px 30px -5px rgba(15, 23, 42, 0.06)',
+                                                border: '1.5px solid #e2e8f0'
+                                            }}
+                                        >
+                                            {/* Header */}
+                                            <div
+                                                style={{
+                                                    display: 'flex',
+                                                    justifyContent: 'space-between',
+                                                    alignItems: 'center',
+                                                    flexWrap: 'wrap',
+                                                    gap: '14px',
+                                                    paddingBottom: '18px',
+                                                    marginBottom: '20px',
+                                                    borderBottom: '1.5px solid #f1f5f9'
+                                                }}
+                                            >
+                                                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
+                                                    <div
+                                                        style={{
+                                                            width: '4px',
+                                                            height: '40px',
+                                                            borderRadius: '4px',
+                                                            background: 'linear-gradient(180deg, #be123c 0%, #f43f5e 100%)',
+                                                            flexShrink: 0,
+                                                            marginTop: '2px'
+                                                        }}
+                                                    />
+                                                    <div>
+                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
+                                                            <h4 style={{ margin: 0, fontSize: '1.18rem', fontWeight: 800, color: '#0f172a', letterSpacing: '-0.01em' }}>
+                                                                12. All-Inclusive Event Packages
+                                                            </h4>
+                                                            <span
+                                                                style={{
+                                                                    padding: '3px 10px',
+                                                                    borderRadius: '9999px',
+                                                                    background: '#fef3c7',
+                                                                    color: '#b45309',
+                                                                    border: '1px solid #fde68a',
+                                                                    fontSize: '0.68rem',
+                                                                    fontWeight: 700,
+                                                                    letterSpacing: '0.03em'
+                                                                }}
+                                                            >
+                                                                TURNKEY BUNDLES
+                                                            </span>
+                                                        </div>
+                                                        <p style={{ margin: 0, fontSize: '0.84rem', color: '#64748b' }}>
+                                                            Create turnkey bundles combining Hall + Food + Decor + AV at an attractive discounted package rate.
+                                                        </p>
+                                                    </div>
                                                 </div>
-                                                <button type="button" className="btn btn-sm btn-outline-danger rounded-pill fw-bold px-3" onClick={addEventPackage}>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={addEventPackage}
+                                                    style={{
+                                                        padding: '10px 20px',
+                                                        borderRadius: '9999px',
+                                                        border: 'none',
+                                                        background: 'linear-gradient(135deg, #be123c 0%, #9f1239 100%)',
+                                                        color: '#ffffff',
+                                                        fontSize: '0.8rem',
+                                                        fontWeight: 700,
+                                                        cursor: 'pointer',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '6px',
+                                                        boxShadow: '0 4px 14px rgba(190, 18, 60, 0.25)'
+                                                    }}
+                                                >
                                                     + Add Event Package
                                                 </button>
                                             </div>
 
                                             {(!currentHall.eventPackages || currentHall.eventPackages.length === 0) ? (
-                                                <div className="p-4 rounded-3 bg-light text-center border">
-                                                    <p className="text-muted small mb-2">No event packages configured yet.</p>
-                                                    <button type="button" className="btn btn-sm btn-danger rounded-pill px-3 py-1.5 fw-bold" onClick={addEventPackage}>
-                                                        + Create First Package
-                                                    </button>
+                                                <div
+                                                    style={{
+                                                        padding: '32px 24px',
+                                                        borderRadius: '16px',
+                                                        background: 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
+                                                        border: '1.5px dashed #cbd5e1',
+                                                        textAlign: 'center',
+                                                        color: '#64748b',
+                                                        fontSize: '0.86rem'
+                                                    }}
+                                                >
+                                                    <div style={{ fontWeight: 700, color: '#334155', marginBottom: '4px' }}>
+                                                        No event packages configured yet
+                                                    </div>
+                                                    <div>
+                                                        Click <strong>+ Add Event Package</strong> above to bundle your hall, catering, and decor into one offer.
+                                                    </div>
                                                 </div>
                                             ) : (
-                                                <div className="d-flex flex-column gap-3 border-top pt-3">
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                                                     {currentHall.eventPackages.map((pkg, idx) => {
                                                         const price = Number(pkg.price) || 0;
                                                         const orig = Number(pkg.originalPrice) || 0;
                                                         const savings = orig > price ? orig - price : 0;
                                                         const savingsPct = orig > price ? Math.round((savings / orig) * 100) : 0;
+                                                        const pkgFieldStyle = {
+                                                            width: '100%',
+                                                            height: '42px',
+                                                            padding: '0 14px',
+                                                            borderRadius: '10px',
+                                                            border: '1.5px solid #cbd5e1',
+                                                            background: '#ffffff',
+                                                            fontSize: '0.88rem',
+                                                            color: '#0f172a',
+                                                            boxSizing: 'border-box',
+                                                            outline: 'none'
+                                                        };
+                                                        const pkgLabelStyle = {
+                                                            display: 'block',
+                                                            fontSize: '0.76rem',
+                                                            fontWeight: 700,
+                                                            color: '#334155',
+                                                            marginBottom: '6px'
+                                                        };
 
                                                         return (
-                                                            <div key={idx} className="p-3.5 rounded-4 bg-light border position-relative">
-                                                                <button 
-                                                                    type="button" 
-                                                                    className="btn btn-sm btn-danger position-absolute top-0 end-0 m-3 rounded-circle d-flex align-items-center justify-content-center"
-                                                                    style={{ width: '28px', height: '28px' }}
-                                                                    onClick={() => removeEventPackage(idx)}
+                                                            <div
+                                                                key={idx}
+                                                                style={{
+                                                                    borderRadius: '16px',
+                                                                    border: '1.5px solid #e2e8f0',
+                                                                    background: '#ffffff',
+                                                                    overflow: 'hidden',
+                                                                    boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)'
+                                                                }}
+                                                            >
+                                                                {/* Card Top Bar */}
+                                                                <div
+                                                                    style={{
+                                                                        background: '#f8fafc',
+                                                                        padding: '12px 20px',
+                                                                        borderBottom: '1px solid #e2e8f0',
+                                                                        display: 'flex',
+                                                                        justifyContent: 'space-between',
+                                                                        alignItems: 'center',
+                                                                        flexWrap: 'wrap',
+                                                                        gap: '10px'
+                                                                    }}
                                                                 >
-                                                                    <FaTrash size={12} />
-                                                                </button>
-
-                                                                <div className="d-flex align-items-center gap-2 mb-3">
-                                                                    <span className="badge bg-dark rounded-pill px-2.5 py-1 fw-bold text-white">
-                                                                        Package #{idx + 1}
-                                                                    </span>
-                                                                    <span className="badge rounded-pill px-2.5 py-1 fw-bold" style={{ background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>
-                                                                        {pkg.tier || 'Gold'} Tier
-                                                                    </span>
-                                                                    {savings > 0 && (
-                                                                        <span className="badge rounded-pill px-2.5 py-1 fw-bold" style={{ background: '#ecfdf5', color: '#047857', border: '1px solid #a7f3d0' }}>
-                                                                            Save ₹{savings.toLocaleString('en-IN')} ({savingsPct}% OFF)
+                                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                                                                        <span
+                                                                            style={{
+                                                                                padding: '4px 10px',
+                                                                                borderRadius: '8px',
+                                                                                background: '#0f172a',
+                                                                                color: '#ffffff',
+                                                                                fontSize: '0.72rem',
+                                                                                fontWeight: 800
+                                                                            }}
+                                                                        >
+                                                                            Package #{idx + 1}
                                                                         </span>
-                                                                    )}
+                                                                        <span style={{ fontWeight: 800, fontSize: '0.94rem', color: '#0f172a' }}>
+                                                                            {pkg.packageName || `Event Package #${idx + 1}`}
+                                                                        </span>
+                                                                        <span
+                                                                            style={{
+                                                                                padding: '3px 10px',
+                                                                                borderRadius: '9999px',
+                                                                                background: '#fef3c7',
+                                                                                color: '#b45309',
+                                                                                border: '1px solid #fde68a',
+                                                                                fontSize: '0.7rem',
+                                                                                fontWeight: 700
+                                                                            }}
+                                                                        >
+                                                                            {pkg.tier || 'Gold'} Tier
+                                                                        </span>
+                                                                        {savings > 0 && (
+                                                                            <span
+                                                                                style={{
+                                                                                    padding: '3px 10px',
+                                                                                    borderRadius: '9999px',
+                                                                                    background: '#ecfdf5',
+                                                                                    color: '#047857',
+                                                                                    border: '1px solid #a7f3d0',
+                                                                                    fontSize: '0.7rem',
+                                                                                    fontWeight: 700
+                                                                                }}
+                                                                            >
+                                                                                Save ₹{savings.toLocaleString('en-IN')} ({savingsPct}% OFF)
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => removeEventPackage(idx)}
+                                                                        title="Remove Package"
+                                                                        style={{
+                                                                            padding: '6px 14px',
+                                                                            borderRadius: '9999px',
+                                                                            border: '1px solid #fecaca',
+                                                                            background: '#fff1f2',
+                                                                            color: '#be123c',
+                                                                            fontSize: '0.74rem',
+                                                                            fontWeight: 700,
+                                                                            cursor: 'pointer',
+                                                                            display: 'inline-flex',
+                                                                            alignItems: 'center',
+                                                                            gap: '6px'
+                                                                        }}
+                                                                    >
+                                                                        <FaTrash size={11} /> Remove Package
+                                                                    </button>
                                                                 </div>
 
-                                                                <div className="row g-3">
-                                                                    <div className="col-md-5">
-                                                                        <label className="form-label fw-bold small text-secondary">Package Name *</label>
-                                                                        <input 
-                                                                            type="text" 
-                                                                            className="form-control" 
-                                                                            style={inputStyle} 
-                                                                            placeholder="e.g. Royal Wedding Grandeur" 
-                                                                            value={pkg.packageName || ''} 
-                                                                            onChange={(e) => handleEventPackageChange(idx, 'packageName', e.target.value)} 
-                                                                            required 
-                                                                        />
-                                                                    </div>
-                                                                    <div className="col-md-3">
-                                                                        <label className="form-label fw-bold small text-secondary">Package Tier</label>
-                                                                        <select 
-                                                                            className="form-select" 
-                                                                            style={inputStyle} 
-                                                                            value={pkg.tier || 'Gold'} 
-                                                                            onChange={(e) => handleEventPackageChange(idx, 'tier', e.target.value)}
-                                                                        >
-                                                                            <option value="Silver">Silver</option>
-                                                                            <option value="Gold">Gold</option>
-                                                                            <option value="Platinum">Platinum</option>
-                                                                            <option value="Custom">Custom</option>
-                                                                        </select>
-                                                                    </div>
-                                                                    <div className="col-md-4">
-                                                                        <label className="form-label fw-bold small text-secondary">Event Type</label>
-                                                                        <select 
-                                                                            className="form-select" 
-                                                                            style={inputStyle} 
-                                                                            value={pkg.eventType || 'Wedding & Reception'} 
-                                                                            onChange={(e) => handleEventPackageChange(idx, 'eventType', e.target.value)}
-                                                                        >
-                                                                            <option value="Wedding & Reception">Wedding & Reception</option>
-                                                                            <option value="Reception Special">Reception Special</option>
-                                                                            <option value="Birthday & Anniversary">Birthday & Anniversary</option>
-                                                                            <option value="Corporate Offsite">Corporate Offsite</option>
-                                                                            <option value="Social Gathering">Social Gathering</option>
-                                                                        </select>
-                                                                    </div>
-
-                                                                    <div className="col-md-3">
-                                                                        <label className="form-label fw-bold small text-secondary">Bundled Price (₹) *</label>
-                                                                        <input 
-                                                                            type="number" 
-                                                                            className="form-control" 
-                                                                            style={inputStyle} 
-                                                                            placeholder="e.g. 195000" 
-                                                                            value={pkg.price || ''} 
-                                                                            onChange={(e) => handleEventPackageChange(idx, 'price', e.target.value)} 
-                                                                            required 
-                                                                        />
-                                                                    </div>
-                                                                    <div className="col-md-3">
-                                                                        <label className="form-label fw-bold small text-secondary">Itemized Value (₹)</label>
-                                                                        <input 
-                                                                            type="number" 
-                                                                            className="form-control" 
-                                                                            style={inputStyle} 
-                                                                            placeholder="e.g. 245000" 
-                                                                            value={pkg.originalPrice || ''} 
-                                                                            onChange={(e) => handleEventPackageChange(idx, 'originalPrice', e.target.value)} 
-                                                                        />
-                                                                    </div>
-                                                                    <div className="col-md-3">
-                                                                        <label className="form-label fw-bold small text-secondary">Guests Included</label>
-                                                                        <input 
-                                                                            type="number" 
-                                                                            className="form-control" 
-                                                                            style={inputStyle} 
-                                                                            placeholder="e.g. 300" 
-                                                                            value={pkg.guestCount || 300} 
-                                                                            onChange={(e) => handleEventPackageChange(idx, 'guestCount', e.target.value)} 
-                                                                        />
-                                                                    </div>
-                                                                    <div className="col-md-3">
-                                                                        <label className="form-label fw-bold small text-secondary">Promotional Ribbon</label>
-                                                                        <select 
-                                                                            className="form-select" 
-                                                                            style={inputStyle} 
-                                                                            value={pkg.badge || 'Most Popular'} 
-                                                                            onChange={(e) => handleEventPackageChange(idx, 'badge', e.target.value)}
-                                                                        >
-                                                                            <option value="Most Popular">Most Popular</option>
-                                                                            <option value="Best Value">Best Value</option>
-                                                                            <option value="Luxury Pick">Luxury Pick</option>
-                                                                            <option value="Special Offer">Special Offer</option>
-                                                                        </select>
+                                                                {/* Card Body */}
+                                                                <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                                                    {/* Row 1: Package Name, Tier, Event Type */}
+                                                                    <div className="row g-3">
+                                                                        <div className="col-12 col-md-5">
+                                                                            <label style={pkgLabelStyle}>Package Name *</label>
+                                                                            <input
+                                                                                type="text"
+                                                                                style={pkgFieldStyle}
+                                                                                placeholder="e.g. Royal Wedding Grandeur"
+                                                                                value={pkg.packageName || ''}
+                                                                                onChange={(e) => handleEventPackageChange(idx, 'packageName', e.target.value)}
+                                                                                required
+                                                                            />
+                                                                        </div>
+                                                                        <div className="col-12 col-sm-6 col-md-3">
+                                                                            <label style={pkgLabelStyle}>Package Tier</label>
+                                                                            <select
+                                                                                style={pkgFieldStyle}
+                                                                                value={pkg.tier || 'Gold'}
+                                                                                onChange={(e) => handleEventPackageChange(idx, 'tier', e.target.value)}
+                                                                            >
+                                                                                <option value="Silver">Silver</option>
+                                                                                <option value="Gold">Gold</option>
+                                                                                <option value="Platinum">Platinum</option>
+                                                                                <option value="Custom">Custom</option>
+                                                                            </select>
+                                                                        </div>
+                                                                        <div className="col-12 col-sm-6 col-md-4">
+                                                                            <label style={pkgLabelStyle}>Event Type</label>
+                                                                            <select
+                                                                                style={pkgFieldStyle}
+                                                                                value={pkg.eventType || 'Wedding & Reception'}
+                                                                                onChange={(e) => handleEventPackageChange(idx, 'eventType', e.target.value)}
+                                                                            >
+                                                                                <option value="Wedding & Reception">Wedding &amp; Reception</option>
+                                                                                <option value="Reception Special">Reception Special</option>
+                                                                                <option value="Birthday & Anniversary">Birthday &amp; Anniversary</option>
+                                                                                <option value="Corporate Offsite">Corporate Offsite</option>
+                                                                                <option value="Social Gathering">Social Gathering</option>
+                                                                            </select>
+                                                                        </div>
                                                                     </div>
 
-                                                                    <div className="col-12">
-                                                                        <label className="form-label fw-bold small text-secondary d-flex justify-content-between">
-                                                                            <span>Included Deliverables (One per line)</span>
-                                                                            <span className="text-muted fw-normal" style={{ fontSize: '0.72rem' }}>Press Enter to add new deliverable</span>
-                                                                        </label>
-                                                                        <textarea 
-                                                                            className="form-control" 
-                                                                            style={inputStyle} 
-                                                                            rows="4" 
-                                                                            placeholder="Full-Day AC Grand Hall Access&#10;Deluxe 3-Course Buffet Lunch&#10;Floral Stage & Mandap Decor&#10;DJ Sound System & Wireless Mics&#10;2 AC Bride/Groom Dressing Suites" 
-                                                                            value={pkg.inclusionsText || ''} 
-                                                                            onChange={(e) => handleEventPackageChange(idx, 'inclusionsText', e.target.value)} 
+                                                                    {/* Row 2: Price, Original Value, Guests, Badge */}
+                                                                    <div className="row g-3">
+                                                                        <div className="col-12 col-sm-6 col-lg-3">
+                                                                            <label style={pkgLabelStyle}>Bundled Price (₹) *</label>
+                                                                            <input
+                                                                                type="number"
+                                                                                className="hide-spinners"
+                                                                                style={{ ...pkgFieldStyle, fontWeight: 700 }}
+                                                                                placeholder="e.g. 195000"
+                                                                                value={pkg.price || ''}
+                                                                                onChange={(e) => handleEventPackageChange(idx, 'price', e.target.value)}
+                                                                                required
+                                                                            />
+                                                                        </div>
+                                                                        <div className="col-12 col-sm-6 col-lg-3">
+                                                                            <label style={pkgLabelStyle}>Itemized Value (₹)</label>
+                                                                            <input
+                                                                                type="number"
+                                                                                className="hide-spinners"
+                                                                                style={pkgFieldStyle}
+                                                                                placeholder="e.g. 245000"
+                                                                                value={pkg.originalPrice || ''}
+                                                                                onChange={(e) => handleEventPackageChange(idx, 'originalPrice', e.target.value)}
+                                                                            />
+                                                                        </div>
+                                                                        <div className="col-12 col-sm-6 col-lg-3">
+                                                                            <label style={pkgLabelStyle}>Guests Included</label>
+                                                                            <input
+                                                                                type="number"
+                                                                                className="hide-spinners"
+                                                                                style={pkgFieldStyle}
+                                                                                placeholder="e.g. 300"
+                                                                                value={pkg.guestCount || 300}
+                                                                                onChange={(e) => handleEventPackageChange(idx, 'guestCount', e.target.value)}
+                                                                            />
+                                                                        </div>
+                                                                        <div className="col-12 col-sm-6 col-lg-3">
+                                                                            <label style={pkgLabelStyle}>Promotional Ribbon</label>
+                                                                            <select
+                                                                                style={pkgFieldStyle}
+                                                                                value={pkg.badge || 'Most Popular'}
+                                                                                onChange={(e) => handleEventPackageChange(idx, 'badge', e.target.value)}
+                                                                            >
+                                                                                <option value="Most Popular">Most Popular</option>
+                                                                                <option value="Best Value">Best Value</option>
+                                                                                <option value="Luxury Pick">Luxury Pick</option>
+                                                                                <option value="Special Offer">Special Offer</option>
+                                                                            </select>
+                                                                        </div>
+                                                                    </div>
+
+                                                                    {/* Row 3: Included Deliverables */}
+                                                                    <div>
+                                                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap', gap: '6px' }}>
+                                                                            <label style={{ ...pkgLabelStyle, marginBottom: 0 }}>
+                                                                                Included Deliverables (One per line)
+                                                                            </label>
+                                                                            <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                                                                                Press Enter to add new deliverable
+                                                                            </span>
+                                                                        </div>
+                                                                        <textarea
+                                                                            rows={5}
+                                                                            placeholder="Full-Day AC Grand Hall Access&#10;Deluxe 3-Course Buffet Lunch&#10;Floral Stage & Mandap Decor&#10;DJ Sound System & Wireless Mics&#10;2 AC Bride/Groom Dressing Suites"
+                                                                            value={pkg.inclusionsText || ''}
+                                                                            onChange={(e) => handleEventPackageChange(idx, 'inclusionsText', e.target.value)}
+                                                                            style={{
+                                                                                width: '100%',
+                                                                                minHeight: '132px',
+                                                                                padding: '12px 14px',
+                                                                                borderRadius: '10px',
+                                                                                border: '1.5px solid #cbd5e1',
+                                                                                background: '#ffffff',
+                                                                                fontSize: '0.86rem',
+                                                                                lineHeight: 1.55,
+                                                                                color: '#0f172a',
+                                                                                boxSizing: 'border-box',
+                                                                                outline: 'none',
+                                                                                resize: 'vertical'
+                                                                            }}
                                                                         />
                                                                     </div>
                                                                 </div>
@@ -2411,26 +2616,38 @@ const MahalProfile = () => {
                                                     </div>
                                                 </div>
 
-                                                <button
-                                                    type="button"
-                                                    onClick={addCorporateDayPackage}
-                                                    style={{
-                                                        padding: '10px 20px',
-                                                        borderRadius: '9999px',
-                                                        border: 'none',
-                                                        background: 'linear-gradient(135deg, #be123c 0%, #9f1239 100%)',
-                                                        color: '#ffffff',
-                                                        fontSize: '0.8rem',
-                                                        fontWeight: 700,
-                                                        cursor: 'pointer',
-                                                        display: 'inline-flex',
-                                                        alignItems: 'center',
-                                                        gap: '6px',
-                                                        boxShadow: '0 4px 14px rgba(190, 18, 60, 0.25)'
-                                                    }}
-                                                >
-                                                    + Add Corporate Day Package
-                                                </button>
+                                                {(() => {
+                                                    const corpPkgs = currentHall.corporateDayPackages || [];
+                                                    const hasFullDay = corpPkgs.some(p => (p.durationType || 'Full-Day') === 'Full-Day');
+                                                    const hasHalfDay = corpPkgs.some(p => p.durationType === 'Half-Day');
+                                                    const isLimitReached = hasFullDay && hasHalfDay;
+                                                    return (
+                                                        <button
+                                                            type="button"
+                                                            onClick={addCorporateDayPackage}
+                                                            disabled={isLimitReached}
+                                                            title={isLimitReached ? 'Maximum 1 Half-Day and 1 Full-Day package allowed' : 'Add a corporate day package'}
+                                                            style={{
+                                                                padding: '10px 20px',
+                                                                borderRadius: '9999px',
+                                                                border: 'none',
+                                                                background: isLimitReached
+                                                                    ? '#cbd5e1'
+                                                                    : 'linear-gradient(135deg, #be123c 0%, #9f1239 100%)',
+                                                                color: isLimitReached ? '#64748b' : '#ffffff',
+                                                                fontSize: '0.8rem',
+                                                                fontWeight: 700,
+                                                                cursor: isLimitReached ? 'not-allowed' : 'pointer',
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '6px',
+                                                                boxShadow: isLimitReached ? 'none' : '0 4px 14px rgba(190, 18, 60, 0.25)'
+                                                            }}
+                                                        >
+                                                            {isLimitReached ? 'Max Packages Added (4h & 8h)' : '+ Add Corporate Day Package'}
+                                                        </button>
+                                                    );
+                                                })()}
                                             </div>
 
                                             {(currentHall.corporateDayPackages || []).length === 0 ? (
@@ -2550,8 +2767,18 @@ const MahalProfile = () => {
                                                                             onChange={(e) => handleCorporateDayPackageChange(idx, 'durationType', e.target.value)}
                                                                             style={{ width: '100%', padding: '10px 14px', borderRadius: '10px', border: '1.5px solid #cbd5e1', background: '#ffffff', fontSize: '0.88rem', color: '#0f172a', boxSizing: 'border-box', outline: 'none' }}
                                                                         >
-                                                                            <option value="Half-Day">Half-Day (4 Hours)</option>
-                                                                            <option value="Full-Day">Full-Day (8 Hours)</option>
+                                                                            <option
+                                                                                value="Half-Day"
+                                                                                disabled={(currentHall.corporateDayPackages || []).some((other, i) => i !== idx && (other.durationType || 'Full-Day') === 'Half-Day')}
+                                                                            >
+                                                                                Half-Day (4 Hours){(currentHall.corporateDayPackages || []).some((other, i) => i !== idx && (other.durationType || 'Full-Day') === 'Half-Day') ? ' (Already Added)' : ''}
+                                                                            </option>
+                                                                            <option
+                                                                                value="Full-Day"
+                                                                                disabled={(currentHall.corporateDayPackages || []).some((other, i) => i !== idx && (other.durationType || 'Full-Day') === 'Full-Day')}
+                                                                            >
+                                                                                Full-Day (8 Hours){(currentHall.corporateDayPackages || []).some((other, i) => i !== idx && (other.durationType || 'Full-Day') === 'Full-Day') ? ' (Already Added)' : ''}
+                                                                            </option>
                                                                         </select>
                                                                     </div>
                                                                 </div>

@@ -7,9 +7,10 @@ import SuperAdminHeader from '../superadmin/SuperAdminHeader'; // Reusing header
 import '../../styles/superadmin/SuperAdminLayout.css'; // Reusing layout styles
 
 const VendorLayout = () => {
-    // Dock Position State: 'bottom' (default), 'left', 'right'
+    // Dock Position State: 'left' (default), 'right'
     const [dockPosition, setDockPosition] = useState(() => {
-        return localStorage.getItem('vendor-dock-position') || 'bottom';
+        const saved = localStorage.getItem('vendor-dock-position');
+        return saved === 'right' ? 'right' : 'left';
     });
 
     // Access Control
@@ -107,7 +108,7 @@ const VendorLayout = () => {
         setDragPosition({ x: e.clientX, y: e.clientY });
     };
 
-    // Pointer Up: Determine Drop Zone
+    // Pointer Up: Determine Drop Zone (Left or Right only)
     const handleDragEnd = (e) => {
         setIsDragging(false);
         document.body.style.userSelect = '';
@@ -117,13 +118,7 @@ const VendorLayout = () => {
         const { clientX } = e;
         const width = window.innerWidth;
 
-        if (clientX < width * 0.2) {
-            setDockPosition('left');
-        } else if (clientX > width * 0.8) {
-            setDockPosition('right');
-        } else {
-            setDockPosition('bottom');
-        }
+        setDockPosition(clientX < width * 0.5 ? 'left' : 'right');
     };
 
     return (

@@ -6,7 +6,7 @@ import { API_URL, generateAdminLoginUrl } from '../../utils/function';
 const SuperAdminHeader = () => {
     const navigate = useNavigate();
     const [showLogoutModal, setShowLogoutModal] = useState(false);
-    const [userProfile, setUserProfile] = useState({ name: 'Admin User', image: null });
+    const [userProfile, setUserProfile] = useState({ name: 'Admin User', image: null, role: 'superadmin', plan: '' });
     const [imgError, setImgError] = useState(false);
 
     useEffect(() => {
@@ -16,7 +16,9 @@ const SuperAdminHeader = () => {
                 const parsed = JSON.parse(storedUser);
                 setUserProfile({
                     name: parsed.fullName || parsed.name || 'Admin User',
-                    image: parsed.profileImage || null
+                    image: parsed.profileImage || null,
+                    role: parsed.role || 'vendor',
+                    plan: parsed.plan || ''
                 });
                 setImgError(false); // Reset error state on new profile
             }
@@ -58,6 +60,56 @@ const SuperAdminHeader = () => {
                     <span>MEHFIL ONE</span>
                 </div>
                 <div className="sa-header-actions">
+                    {userProfile.role !== 'superadmin' && userProfile.plan && (
+                        userProfile.plan.toLowerCase() === 'premium' ? (
+                            <div
+                                className="d-none d-sm-inline-flex align-items-center gap-2"
+                                style={{
+                                    padding: '5px 12px 5px 6px',
+                                    borderRadius: '9999px',
+                                    background: 'linear-gradient(135deg, #0f172a 0%, #1e293b 70%, #312e81 100%)',
+                                    border: '1.5px solid #f59e0b',
+                                    boxShadow: '0 4px 14px -4px rgba(245, 158, 11, 0.45)',
+                                    color: '#ffffff',
+                                    fontSize: '0.74rem',
+                                    fontWeight: 800,
+                                    letterSpacing: '0.03em'
+                                }}
+                            >
+                                <span
+                                    style={{
+                                        width: '22px',
+                                        height: '22px',
+                                        borderRadius: '50%',
+                                        background: 'linear-gradient(135deg, #fde68a 0%, #f59e0b 100%)',
+                                        color: '#0f172a',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        fontSize: '0.7rem'
+                                    }}
+                                >
+                                    <i className="bi bi-star-fill"></i>
+                                </span>
+                                <span style={{ color: '#fde68a' }}>PREMIUM</span>
+                            </div>
+                        ) : (
+                            <span
+                                className="d-none d-sm-inline-flex align-items-center gap-1"
+                                style={{
+                                    padding: '5px 12px',
+                                    borderRadius: '9999px',
+                                    background: '#f1f5f9',
+                                    border: '1px solid #cbd5e1',
+                                    color: '#475569',
+                                    fontSize: '0.72rem',
+                                    fontWeight: 700
+                                }}
+                            >
+                                {userProfile.plan}
+                            </span>
+                        )
+                    )}
                     <div className="sa-user-profile">
                         {userProfile.image && !imgError ? (
                             <img 

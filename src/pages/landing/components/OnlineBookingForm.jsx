@@ -70,25 +70,36 @@ const OnlineBookingForm = ({ venue, selectedDate, bookings = {}, selectedPackage
         }
     }, [bookedShifts]);
 
-    // Populate user data
+    // Populate user data & lock pre-filled identity fields
+    const [lockedIdentity, setLockedIdentity] = useState({ name: false, phone: false });
+
     useEffect(() => {
-        const storedUser = localStorage.getItem('user') || localStorage.getItem('vendor_user');
+        const storedUser = localStorage.getItem('user');
         if (storedUser) {
             const user = JSON.parse(storedUser);
+            const userName = user.fullName || user.name || '';
+            const userPhone = user.phone || user.mobile || '';
             setFormData(prev => ({
                 ...prev,
-                customerName: user.fullName || user.name || '',
-                customerPhone: user.phone || user.mobile || ''
+                customerName: userName,
+                customerPhone: userPhone
             }));
+            setLockedIdentity({
+                name: Boolean(userName),
+                phone: Boolean(userPhone)
+            });
         }
     }, []);
 
     // Pre-populate if All-Inclusive Package is selected
     useEffect(() => {
         if (selectedPackage) {
+            const isCorpPkg = selectedPackage.pricingModel === 'per_delegate';
             setFormData(prev => ({
                 ...prev,
-                guests: prev.guests || selectedPackage.guestCount || 300,
+                guests: isCorpPkg
+                    ? (selectedPackage.delegateCount || selectedPackage.minDelegates || 20)
+                    : (prev.guests || selectedPackage.guestCount || 300),
                 extraFacilities: {
                     ...prev.extraFacilities,
                     decoration: { ...prev.extraFacilities.decoration, selected: true },
@@ -206,7 +217,7 @@ const OnlineBookingForm = ({ venue, selectedDate, bookings = {}, selectedPackage
 
         setLoading(true);
         try {
-            const storedUser = JSON.parse(localStorage.getItem('user') || localStorage.getItem('vendor_user') || '{}');
+            const storedUser = JSON.parse(localStorage.getItem('user') || '{}');
             const dateStr = formatDate(selectedDate);
             const payload = {
                 mahalId: venue._id || venue.id,
@@ -370,14 +381,17 @@ const OnlineBookingForm = ({ venue, selectedDate, bookings = {}, selectedPackage
                             <div className="row g-3">
                                 <div className="col-md-12">
                                     <label className="form-label small fw-bold text-muted text-uppercase tracking-wider">Full Name</label>
-                                    <div className="input-group shadow-sm rounded-4 overflow-hidden border">
-                                        <span className="input-group-text bg-white border-0"><FaUser className="text-danger-light" size={12} /></span>
+                                    <div className={`input-group shadow-sm rounded-4 overflow-hidden border ${lockedIdentity.name ? 'bg-light' : ''}`}>
+                                        <span className={`input-group-text border-0 ${lockedIdentity.name ? 'bg-light' : 'bg-white'}`}><FaUser className="text-danger-light" size={12} /></span>
                                         <input
                                             type="text"
-                                            className="form-control border-0 p-3"
+                                            className={`form-control border-0 p-3 ${lockedIdentity.name ? 'bg-light text-muted' : ''}`}
+                                            style={lockedIdentity.name ? { cursor: 'not-allowed' } : undefined}
                                             placeholder="Enter your name"
                                             value={formData.customerName}
+                                            readOnly={lockedIdentity.name}
                                             onChange={e => {
+                                                if (lockedIdentity.name) return;
                                                 const val = e.target.value.replace(/[^a-zA-Z\s]/g, '');
                                                 setFormData({ ...formData, customerName: val });
                                             }}
@@ -387,16 +401,19 @@ const OnlineBookingForm = ({ venue, selectedDate, bookings = {}, selectedPackage
                                 </div>
                                 <div className="col-md-6">
                                     <label className="form-label small fw-bold text-muted text-uppercase tracking-wider">Contact Number</label>
-                                    <div className="input-group shadow-sm rounded-4 overflow-hidden border">
-                                        <span className="input-group-text bg-white border-0"><FaPhone className="text-danger-light" size={12} /></span>
+                                    <div className={`input-group shadow-sm rounded-4 overflow-hidden border ${lockedIdentity.phone ? 'bg-light' : ''}`}>
+                                        <span className={`input-group-text border-0 ${lockedIdentity.phone ? 'bg-light' : 'bg-white'}`}><FaPhone className="text-danger-light" size={12} /></span>
                                         <input
                                             type="tel"
                                             maxLength={10}
                                             pattern="\d{10}"
-                                            className="form-control border-0 p-3"
+                                            className={`form-control border-0 p-3 ${lockedIdentity.phone ? 'bg-light text-muted' : ''}`}
+                                            style={lockedIdentity.phone ? { cursor: 'not-allowed' } : undefined}
                                             placeholder="10-digit mobile number"
                                             value={formData.customerPhone}
+                                            readOnly={lockedIdentity.phone}
                                             onChange={e => {
+                                                if (lockedIdentity.phone) return;
                                                 const val = e.target.value.replace(/\D/g, '').slice(0, 10);
                                                 setFormData({ ...formData, customerPhone: val });
                                             }}
@@ -405,20 +422,44 @@ const OnlineBookingForm = ({ venue, selectedDate, bookings = {}, selectedPackage
                                     </div>
                                 </div>
                                 <div className="col-md-6">
-                                    <label className="form-label small fw-bold text-muted text-uppercase tracking-wider">Estimated Guests</label>
+                                    <label className="form-label small fw-bold text-muted text-uppercase tracking-wider">
+                                        {isPerDelegate
+                                            ? `Delegates (${selectedPackage.minDelegates || 1}–${selectedPackage.maxDelegates || venue.seatingCapacity})`
+                                            : 'Estimated Guests'}
+                                    </label>
                                     <div className="input-group shadow-sm rounded-4 overflow-hidden border">
                                         <span className="input-group-text bg-white border-0"><FaUsers className="text-danger-light" size={12} /></span>
                                         <input
                                             type="number"
+                                            min={isPerDelegate ? Number(selectedPackage.minDelegates || 1) : 1}
+                                            max={isPerDelegate
+                                                ? Math.min(Number(selectedPackage.maxDelegates || 500), Number(venue.seatingCapacity || 500))
+                                                : Number(venue.seatingCapacity || 0) || undefined}
                                             className="form-control border-0 p-3"
-                                            placeholder={`Max ${venue.seatingCapacity}`}
+                                            placeholder={isPerDelegate
+                                                ? `${selectedPackage.minDelegates || 1}–${selectedPackage.maxDelegates || venue.seatingCapacity}`
+                                                : `Max ${venue.seatingCapacity}`}
                                             value={formData.guests}
                                             onChange={e => {
                                                 let val = e.target.value;
-                                                if (venue && Number(val) > Number(venue.seatingCapacity || 0)) {
-                                                    val = venue.seatingCapacity;
+                                                const maxCap = isPerDelegate
+                                                    ? Math.min(Number(selectedPackage.maxDelegates || 500), Number(venue.seatingCapacity || 500))
+                                                    : Number(venue.seatingCapacity || 0);
+                                                if (val !== '' && maxCap > 0 && Number(val) > maxCap) {
+                                                    val = maxCap;
                                                 }
                                                 setFormData({ ...formData, guests: val });
+                                            }}
+                                            onBlur={() => {
+                                                if (isPerDelegate) {
+                                                    const minD = Number(selectedPackage.minDelegates || 1);
+                                                    const maxD = Math.min(Number(selectedPackage.maxDelegates || 500), Number(venue.seatingCapacity || 500));
+                                                    const num = Number(formData.guests) || minD;
+                                                    setFormData(prev => ({
+                                                        ...prev,
+                                                        guests: Math.min(maxD, Math.max(minD, num))
+                                                    }));
+                                                }
                                             }}
                                             required
                                         />
